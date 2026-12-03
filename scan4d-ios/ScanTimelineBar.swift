@@ -106,6 +106,13 @@ struct ScanTimelineBar: View {
         return Int(min(max(position.rounded(), 0), CGFloat(timeline.count - 1)))
     }
 
+    /// Label row height: two lines once any two generations share a day (their ticks put the time
+    /// under the date), one otherwise. Decided for the whole timeline, not by the labels on screen,
+    /// so the bar keeps its height while scrubbing past `timelineMaxTickLabels` generations.
+    private var labelRowHeight: CGFloat {
+        Metrics.labelRow * (Self.anySharesDay(timeline) ? 2 : 1)
+    }
+
     /// Gap between neighbouring notches, for the crowding rules.
     private func spacing(width: CGFloat) -> CGFloat {
         guard timeline.count > 1 else { return width }
@@ -134,22 +141,26 @@ struct ScanTimelineBar: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(timeline.enumerated()), id: \.element.id) { index, scan in
                         if showsLabel(index) {
+                            // Top-aligned so a one-line date lines up with the date line of a
+                            // two-line (date over time) label beside it.
                             Text(Self.tickLabel(for: scan, in: timeline))
                                 .font(.caption2)
                                 .foregroundColor(index == visibleIndex ? .white : .gray)
-                                .lineLimit(1).fixedSize()
-                                .position(x: markX(index, width: width), y: Metrics.labelRow / 2)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2).fixedSize()
+                                .frame(height: labelRowHeight, alignment: .top)
+                                .position(x: markX(index, width: width), y: labelRowHeight / 2)
                         }
                     }
                 }
-                .frame(height: Metrics.labelRow)
+                .frame(height: labelRowHeight)
             }
             // Both rows are one tall touch surface, so the column for a notch is grabbable well
             // above and below the notch itself.
             .contentShape(Rectangle())
             .gesture(scrubGesture(width: width, dragEnabled: dragEnabled))
         }
-        .frame(height: Metrics.trackRow + 3 + Metrics.labelRow)
+        .frame(height: Metrics.trackRow + 3 + labelRowHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Scan timeline")
         .accessibilityValue(accessibilityValue)
@@ -359,7 +370,8 @@ struct ScanTimelineBar: View {
             VStack(spacing: 0) {
                 Text(badge).font(.caption2.weight(.bold))
                 Text(scan.map { Self.tickLabel(for: $0, in: timeline) } ?? "—")
-                    .font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                    .font(.caption2).multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(selected ? Color.cyan.opacity(0.25) : Color.white.opacity(0.08))
@@ -403,19 +415,28 @@ struct ScanTimelineBar: View {
 
     // MARK: Date labels
 
-    /// Compact absolute tick label: "Jun 11", with the year when it isn't the current one, and the
-    /// TIME instead when another generation shares the same calendar day (two scans of one room in
-    /// a day is the ordinary QA case, and two identical ticks would be unreadable).
+    /// Compact absolute tick label: "Jun 11", with the year when it isn't the current one. When
+    /// another generation shares the same calendar day (two scans of one room in a day is the
+    /// ordinary QA case) the TIME goes on a second line under the date. It used to replace the
+    /// date, and a bare time doesn't say which day it is. Two lines rather than "Jun 11, 2:30 PM"
+    /// on one so six labels still fit side by side on a phone.
     static func tickLabel(for scan: TimelineScan, in timeline: [TimelineScan]) -> String {
         let calendar = Calendar.current
+        let thisYear = calendar.component(.year, from: scan.capturedAt)
+            == calendar.component(.year, from: Date())
+        let day = (thisYear ? TimelineDateFormat.dayMonth : TimelineDateFormat.dayMonthYear)
+            .string(from: scan.capturedAt)
         let sharesDay = timeline.contains {
             $0.id != scan.id && calendar.isDate($0.capturedAt, inSameDayAs: scan.capturedAt)
         }
-        if sharesDay { return TimelineDateFormat.time.string(from: scan.capturedAt) }
-        if calendar.component(.year, from: scan.capturedAt) == calendar.component(.year, from: Date()) {
-            return TimelineDateFormat.dayMonth.string(from: scan.capturedAt)
-        }
-        return TimelineDateFormat.dayMonthYear.string(from: scan.capturedAt)
+        guard sharesDay else { return day }
+        return "\(day)\n\(TimelineDateFormat.time.string(from: scan.capturedAt))"
+    }
+
+    /// True when any two generations share a calendar day, so some tick labels run to two lines.
+    static func anySharesDay(_ timeline: [TimelineScan]) -> Bool {
+        let calendar = Calendar.current
+        return Set(timeline.map { calendar.startOfDay(for: $0.capturedAt) }).count < timeline.count
     }
 
     /// Unambiguous date + time for the readout line, where there's room for it.
