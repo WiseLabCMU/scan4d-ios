@@ -346,6 +346,11 @@ enum AppConstants {
     /// winner observation alone (max rejection, may speckle).
     static let colorizationConsensusTrimL1: Int32 = 60
 
+    // MARK: - Button labels (FittedButtonRow.swift)
+    /// `nonisolated`: read by the row layout, which SwiftUI may run off the main actor.
+    nonisolated static let buttonLabelMinimumScale: CGFloat = 0.75   // the smallest a button's words shrink to before they truncate; below this they stop being readable at arm's length
+    nonisolated static let buttonRowMinimumSpacing: CGFloat = 8      // the least space between two buttons of a row: enough that neighbours still read as separate targets
+
     // MARK: - Pipeline Constants
     static let faceClusterThresholdMeters: Float = 1.0      // merge distance for person anchors (~body size; points now sample any body part via segmentation, not a head)
     static let faceAnchorMinObservations: Float = 2         // a person anchor must be seen in at least this many frames to be saved (confidence gate; drops one-frame segmentation false positives)

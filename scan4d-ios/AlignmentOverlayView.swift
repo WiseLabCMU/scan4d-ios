@@ -94,34 +94,17 @@ struct AlignmentOverlayView: View {
                     .cornerRadius(12)
                 }
 
-                // Action buttons
-                HStack(spacing: 16) {
-                    Button(action: onCancel) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "xmark")
-                            Text("Cancel")
-                        }
-                        .font(.subheadline.bold())
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 14)
-                        .background(Color.white.opacity(0.15))
-                        .cornerRadius(14)
+                // Action buttons: side by side where both fit (iPad), otherwise the confirm
+                // button on its own row above Cancel, so its words never break across lines.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) {
+                        cancelButton(fullWidth: false)
+                        confirmButton(fullWidth: false)
                     }
-
-                    Button(action: onConfirm) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "checkmark.circle.fill")
-                            Text("Place Connector & Start Scanning")
-                        }
-                        .font(.subheadline.bold())
-                        .foregroundColor(isAligned ? .white : .gray)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 14)
-                        .background(isAligned ? Color.green.opacity(0.85) : Color.gray.opacity(0.3))
-                        .cornerRadius(14)
+                    VStack(spacing: 10) {
+                        confirmButton(fullWidth: true)
+                        cancelButton(fullWidth: true)
                     }
-                    .disabled(!isAligned)
                 }
             }
             .padding(24)
@@ -136,6 +119,41 @@ struct AlignmentOverlayView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
         }
+    }
+
+    private func cancelButton(fullWidth: Bool) -> some View {
+        Button(action: onCancel) {
+            HStack(spacing: 6) {
+                Image(systemName: "xmark")
+                Text("Cancel")
+            }
+            .font(.subheadline.bold())
+            .fittedLabel()
+            .foregroundColor(.white)
+            .padding(.horizontal, 24)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .padding(.vertical, 14)
+            .background(Color.white.opacity(0.15))
+            .cornerRadius(14)
+        }
+    }
+
+    private func confirmButton(fullWidth: Bool) -> some View {
+        Button(action: onConfirm) {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                Text("Place Connector & Start Scanning")
+            }
+            .font(.subheadline.bold())
+            .fittedLabel()
+            .foregroundColor(isAligned ? .white : .gray)
+            .padding(.horizontal, fullWidth ? 12 : 24)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .padding(.vertical, 14)
+            .background(isAligned ? Color.green.opacity(0.85) : Color.gray.opacity(0.3))
+            .cornerRadius(14)
+        }
+        .disabled(!isAligned)
     }
 }
 

@@ -21,6 +21,9 @@ struct FilledActionButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            // One line, shrinking before it truncates, and never flush against the edge.
+            .fittedLabel()
+            .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
             .padding(.vertical, verticalPadding)
             .foregroundColor(foreground)

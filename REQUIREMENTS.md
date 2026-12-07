@@ -145,6 +145,7 @@ Every source file in [scan4d-ios/](scan4d-ios/), by area. A new file gets a row 
 | [SettingsView.swift](scan4d-ios/SettingsView.swift) | User Guide link, AR/VR capture mode, data management, Developer Mode (server settings are in the Server tab) | `SettingsView`, `developerMode` |
 | [ButtonStyles.swift](scan4d-ios/ButtonStyles.swift) | Shared button styles (full-area-tappable filled buttons) | `FilledActionButtonStyle` |
 | [AdaptiveActionLabel.swift](scan4d-ios/AdaptiveActionLabel.swift) | Action-button label: icon on iPad, text-only on iPhone | `AdaptiveActionLabel` |
+| [FittedButtonRow.swift](scan4d-ios/FittedButtonRow.swift) | Button words stay on one line: the label rule, and a button row that gives up spacing, then equal widths, then text size | `fittedLabel()`, `FittedButtonRow`, `FittedRow` |
 | [PermissionsOverlay.swift](scan4d-ios/PermissionsOverlay.swift) | Camera/AR permission request UI | `PermissionsOverlay` |
 | [UserGuideView.swift](scan4d-ios/UserGuideView.swift) | In-app workflow guide | `UserGuideView` |
 | [UserGuideStatusIcons.swift](scan4d-ios/UserGuideStatusIcons.swift) | User Guide troubleshooting for the sync and warning badges | `StatusIconsGuideSections` |

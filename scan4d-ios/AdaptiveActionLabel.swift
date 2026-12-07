@@ -29,5 +29,6 @@ struct AdaptiveActionLabel: View {
             }
             Text(title)
         }
+        .fittedLabel()
     }
 }
