@@ -1,4 +1,4 @@
-# Device scans: class 2 hardware, second run (2026-12-07)
+# Device scans: class 2 hardware, second run and third walk (2026-12-07)
 
 Second run on real class 2 hardware (no LiDAR) for [REQ-001b](../../REQUIREMENTS.md#req-001b-lite-mode-no-lidar), PR #149, after the [first scan](2026-12-07-class-2-device-scan.md).
 
@@ -20,6 +20,23 @@ Second run on real class 2 hardware (no LiDAR) for [REQ-001b](../../REQUIREMENTS
 | Labels | Large room: floor, one wall and one ceiling plane, the first ceiling label seen on class 2. Office: the door plane and the partition's wall plane came back unlabelled, and four more planes were labelled wall. Furniture tops unlabelled in both ([#152](https://github.com/WiseLabCMU/scan4d-ios/issues/152)) | Findings |
 | Walls | Large room: about 4.6 m² of vertical plane in all; the clutter hid most of the walls. Office: vertical planes grew from 12.2 to 17.4 m² with the second walk | Findings |
 
-The plane-by-plane analysis is in [design/device-classes.md](../design/device-classes.md#second-device-run-2026-12-07).
+## Third walk: the office Rescan again
+
+| | |
+| :-- | :-- |
+| Build | As above, plus the revised phantom rule and the stray-point filter |
+| Scan | The office again, as a Rescan that extended the first Rescan (60 s walk) |
+| Evidence | Diagnostics export `scan4d-diagnostics-2026-12-07T21-49-13Z.txt` and the scan's Scan4D export, held by the maintainer (not in this repo) |
+
+| Step | Observed | Result |
+| :-- | :-- | :-- |
+| Capture | As class 2, tracking normal throughout, 19 keyframes; relocalized against the first Rescan's map in 3.5 s | Pass |
+| Save | 39 planes and 13,854 feature points became 38,427 vertices and 45,532 faces; 7 surfaces, 0 objects; `saveScan` 104 ms on the main thread | Pass |
+| Phantom rule | Both phantoms left out (the wall, its top 5 cm below the floor, and the floor 44 cm down); no plane below the floor in `mesh.obj` | Pass |
+| Feature points | 20 strays left out of `mesh.obj` (the world map now reaches 156 m out); `mesh.obj`'s bounds 19 by 11 m | Pass |
+| Registration | "No correspondence": the large wall plane (0.8 m up to the ceiling) came back unlabelled, leaving one wall pair where two are needed; this scan stayed in its raw frame | Fail; labels now kept, in PR #149 |
+| Process | Colorize: 33,612 of 38,427 vertices in 3.5 s; the 12.5% left gray were never in view of this walk's photos (planes kept from earlier walks) | Pass, with that limit |
+
+The plane-by-plane analysis is in [design/device-classes.md](../design/device-classes.md#second-device-run-2026-12-07) and [its third walk](../design/device-classes.md#third-walk-2026-12-07).
 
 Still to test: one room as class 1 and as class 2 on a LiDAR device (Capture As).

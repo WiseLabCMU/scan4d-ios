@@ -44,6 +44,11 @@ classes, and what comes next. The behaviour is specified in
    live mesh is. On class 2 each plane ARKit finds clears it instead and is outlined in its
    label's color (the palette of the class 1 room outlines); unlabelled planes use the mesh
    color. A wall still tinted is a wall ARKit has not found yet.
+6. **A plane keeps the last label ARKit gave it.** ARKit drops labels between walks (see the
+   [third walk](#third-walk-2026-12-07)), so a plane ARKit has left unlabelled keeps its last
+   label: through a walk, and on a Rescan from the scan it extends, matched by plane id (ids
+   survive in the world map). A newer label replaces an older one. The live outlines and the
+   saved files both use it (`PlaneLabels`).
 
 ## What class 2 can label
 
@@ -140,11 +145,38 @@ together:
   registration on class 2 planes.
 - **Labels change between walks.** On the Rescan the door plane and the partition's wall
   plane came back unlabelled, while four more planes were labelled wall. ARKit relabels a
-  plane as it sees more of it; the saved label is the one at Stop.
+  plane as it sees more of it. The saved label was then the one at Stop; since the third
+  walk, a plane keeps its last label (decision 6).
 - **Walls.** The large room's clutter hid most of its walls: about 4.6 m² of vertical plane
   in all. In the office, the second walk added about 5 m² of vertical plane and 5 m² of
   ceiling. How much of that the live plane view gave, rather than the second walk itself,
   this run cannot separate.
+
+## Third walk (2026-12-07)
+
+The office again, as a Rescan of the Rescan, with the revised phantom rule and the stray-point
+filter: a 60-second walk, 19 keyframes, tracking normal throughout.
+
+- **Phantoms and strays fixed.** Both phantoms were left out, and `mesh.obj` has no plane
+  below the floor. 20 stray points were left out: the world map now reaches 156 m out, but
+  `mesh.obj`'s bounds are 19 by 11 m, against 40 by 22 m before.
+- **Registration failed: "no correspondence".** ARKit dropped labels again. Plane ids
+  survive between walks, so each plane can be followed across the three office scans:
+
+  | Plane | First scan | First Rescan | This walk |
+  | :--- | :--- | :--- | :--- |
+  | The large wall plane, 0.8 m up to the ceiling | wall | wall | unlabelled |
+  | The partition | wall | unlabelled | unlabelled |
+  | The open door and the whiteboard wall | door | unlabelled | unlabelled |
+
+  Registration pairs labelled walls of 1 m² or more and needs two pairs. This walk had one
+  (the end wall), so its files stayed in its raw frame. Removing the phantom was not the
+  cause: the first Rescan would still have had two wall pairs without the two phantom walls,
+  which had paired with each other. With the labels kept (decision 6), the large wall would
+  have kept its label from the first Rescan and given the second pair.
+- **12.5% of vertices gray.** All of them were never in view of this walk's 19 photos: a
+  Rescan keeps the planes of the walks before it, while Process colors from the new walk's
+  photos only. The first Rescan, a longer walk with 47 photos, left none gray.
 
 ## Known limits of class 2
 
@@ -154,13 +186,17 @@ together:
 - ARKit often leaves furniture tops and the ceiling unlabelled, and finds no chair seats.
 - ARKit's door and window labels on planes are less reliable than RoomPlan's; the first
   scan's door plane also took in the wall beside the door, and lost its label on the
-  Rescan. A plane's label can change between walks.
+  Rescan. A plane ARKit never labels stays unlabelled; one it labels once keeps the label
+  (decision 6).
+- A Rescan's Process colors only from its own photos: planes kept from earlier walks that
+  the new walk did not see stay gray.
 - Colorize runs without occlusion and the photo-coverage figures stay empty (no depth).
 - On a LiDAR device capturing as class 2, ARKit may still use the sensor for plane
   detection, so simulated class 2 can look better than real class 2 hardware.
 - Process's registration and ghost-proxy steps run on the plane model's files as on a class
-  1 mesh. One measure so far: a Rescan registered onto the first scan's planes at 13.7 mm
-  RMS (1 floor, 3 walls matched).
+  1 mesh. Registration pairs labelled walls only. One measure so far: a Rescan registered
+  onto the first scan's planes at 13.7 mm RMS (1 floor, 3 walls matched); the next Rescan
+  found one wall pair and did not register (third walk).
 
 ## Follow-ups
 
