@@ -785,22 +785,20 @@ struct CaptureView: View {
         // Centered startup/tracking pills (kept separate from ScanCoach)
         centeredTrackingPills
 
-        // Lite mode banner for non-LiDAR devices. Top-aligned: unanchored it sat at the
-        // ZStack's vertical center — directly over the stillness reticle (2026-07-22 field
-        // report from the iPhone Lite pass).
+        // Class 2 label (no LiDAR: real class 2 hardware, or a LiDAR device capturing as class 2
+        // in Developer Mode). Deliberately minor: it names what the data is, it is not a warning.
+        // Top-aligned: unanchored it sat at the ZStack's vertical center — directly over the
+        // stillness reticle (2026-07-22 field report from the iPhone Lite pass).
         if !ARCoverageView.supportsLiDAR {
-            HStack(spacing: 6) {
-                Image(systemName: "info.circle.fill")
-                Text("Lite Mode — Capturing images only (no depth/mesh)")
-            }
-            .font(.caption)
-            .foregroundColor(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Color.blue.opacity(0.75))
-            .cornerRadius(16)
-            .padding(.top, 60)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            Text(DeviceClass.captureLabel)
+                .font(.caption2)
+                .foregroundColor(.white.opacity(0.85))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.black.opacity(0.35), in: Capsule())
+                .padding(.top, 60)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .allowsHitTesting(false)
         }
 
         captureChromeOverlay

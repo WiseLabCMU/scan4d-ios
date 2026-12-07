@@ -104,6 +104,33 @@ enum FeaturePointCloudFile {
         return Data(bytes)
     }
 
+    // MARK: - Decoding
+
+    /// The points of an encoded cloud, in record order, or nil when `data` is not this format
+    /// (wrong magic, a header that does not declare a count, or fewer bytes than it declares).
+    /// Identifiers are dropped: the class 2 plane model (`PlaneModel`) needs positions only.
+    nonisolated static func decodePoints(_ data: Data) -> [SIMD3<Float>]? {
+        guard data.count >= headerByteCount,
+              let header = String(data: data.prefix(headerByteCount), encoding: .ascii),
+              header.hasPrefix("ARKITFEAT ") else { return nil }
+        let lines = header.split(separator: "\n")
+        guard lines.count >= 2, lines[1].hasPrefix("count "),
+              let count = Int(lines[1].dropFirst("count ".count).trimmingCharacters(in: .whitespaces)),
+              count >= 0, data.count >= headerByteCount + count * recordByteCount else { return nil }
+        var points: [SIMD3<Float>] = []
+        points.reserveCapacity(count)
+        data.withUnsafeBytes { raw in
+            func float(at offset: Int) -> Float {
+                Float(bitPattern: UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self)))
+            }
+            for record in 0..<count {
+                let base = headerByteCount + record * recordByteCount + 8   // skip the UInt64 id
+                points.append(SIMD3(float(at: base), float(at: base + 4), float(at: base + 8)))
+            }
+        }
+        return points
+    }
+
     // MARK: - Temp file placement
 
     /// Temp URL for the feature cloud belonging to the scan whose world map is `mapURL`:

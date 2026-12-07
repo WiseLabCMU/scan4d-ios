@@ -75,6 +75,22 @@ count, device + iOS version, whether Performance Diagnostics was ON, and — sin
 Field workflow: scan → Settings → Export Diagnostics Log → share sheet, no computer
 involved.
 
+### Capture As (device class)
+Settings → Developer Mode → Capture, first row. Runs captures as device class 1 (LiDAR) or
+class 2 (no LiDAR), numbered as in the HVAC Scanner planning deck and the Android
+prototype; a LiDAR device can drop to class 2, never the reverse, so on class 2 hardware
+the picker is fixed. As class 2 a capture gets no scene depth, live mesh or RoomPlan;
+ARKit plane detection runs while recording, and the scan saves the plane model
+(`PlaneModel`: labelled planes + feature points in `mesh.obj`, `face_classes.bin` and
+`roomplan.json` with `source: "arkit_planes"`). The capture screen shows a small "Depth
+estimate only" label. To compare collection quality, scan the room once per class; each
+scan records its class in `scan4d_metadata.json` (`device_class`, `hardware_class`,
+`device_class_simulated`). The picker is locked while a capture is active. Caveat: the
+LiDAR sensor may still help ARKit's plane detection, so a simulated class 2 scan can look
+better than one from real class 2 hardware. The `[perf]` log line `class 2 plane model:`
+gives the plane, point, vertex, face, surface and object counts at save. Design and
+follow-ups: [design/device-classes.md](design/device-classes.md).
+
 ### Simulation toggles
 `Simulate IMU & Poses` (synthetic circular trajectory past the overlap gates),
 `Simulate Camera Images` (rendered synthetic frames), `Simulate Depth Maps`,

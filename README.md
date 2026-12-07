@@ -8,7 +8,7 @@ Scan4D is the iPhone and iPad capture app for the WiSEScan platform. It records 
 
 ## Device Support
 
-| Capability | Full Mode (LiDAR) | Lite Mode (No LiDAR) | Proxy Mode |
+| Capability | Class 1: Full Mode (LiDAR) | Class 2: Lite Mode (No LiDAR) | Proxy Mode |
 | :--- | :--- | :--- | :--- |
 | **Devices** | iPhone Pro, iPad Pro | iPhone 16, older iPhones/iPads | Meta Ray-Ban, Glasses |
 | **RGB Frames** | Yes | Yes | Yes: Streamed via Bluetooth |
@@ -17,7 +17,8 @@ Scan4D is the iPhone and iPad capture app for the WiSEScan platform. It records 
 | **Real-time Mesh** | Yes: Scene reconstruction | No | No |
 | **Coverage Overlay** | Yes: Wireframe | No | No |
 | **Privacy Markers** | Yes: 3D body-center anchors | No (2D blur only) | No |
-| **Mesh Preview** | Yes: Colored 3D model | No | No |
+| **Semantic Labels** | RoomPlan: walls, doors, windows, furniture | ARKit planes: wall, floor, ceiling, table, seat, door, window (same `roomplan.json` format) | No |
+| **Mesh Preview** | Yes: Colored 3D model | Plane model: labelled planes + feature points, photo-colored after Process | No |
 | **Server Reconstruction** | Gaussian splat (`scan4d-splat`) | Planned (test harness today) | Planned (test harness today) |
 
 ## Features
@@ -33,7 +34,7 @@ Each feature links to its entry in [REQUIREMENTS.md](REQUIREMENTS.md), which has
 - **Focus scan:** Rescan one region instead of the whole room by drawing a box on the previous scan's mesh and walking around it while the app takes photos. A region can also come from a deep link, a file, a server request, or an earlier focus scan's box, so scans of one area over time line up. ([REQ-035](REQUIREMENTS.md#req-035-focus-scan-partial-scan-of-one-region), [REQ-037](REQUIREMENTS.md#req-037-focus-region-import-deep-link--file))
 - **360° still source:** A rig-mounted Ricoh Theta connects over Bluetooth and Wi-Fi and takes a full-sphere still alongside the phone's photos. Each still's pose is solved against the scan's mesh when the scan is processed. ([REQ-033](REQUIREMENTS.md#req-033-360-still-source-ricoh-theta))
 - **Privacy filtering:** People are pixelated in saved photos and removed from depth maps and the mesh, with a live marker on screen. The filter is on by default and turns itself back on 24 hours after it is switched off. ([REQ-004](REQUIREMENTS.md#req-004-privacy-filtering), [docs/PRIVACY.md](docs/PRIVACY.md))
-- **Lite mode:** Devices without LiDAR capture photos and camera poses only. It is a test harness in local debug builds; TestFlight and App Store builds require LiDAR. ([REQ-001b](REQUIREMENTS.md#req-001b-lite-mode-no-lidar))
+- **Class 2 (no LiDAR):** Devices without LiDAR capture photos, camera poses and ARKit's labelled planes, saved as a plane model with labels in the `roomplan.json` format, and a LiDAR device can capture as class 2 from Developer Mode to compare the two. Class 2 hardware runs local debug builds only; TestFlight and App Store builds require LiDAR. ([REQ-001b](REQUIREMENTS.md#req-001b-lite-mode-no-lidar))
 
 ### Rescan and link
 

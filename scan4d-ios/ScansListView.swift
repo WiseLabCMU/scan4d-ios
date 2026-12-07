@@ -676,13 +676,16 @@ struct ScansListView: View {
 
 /// Whether a scan's raw capture is grossly missing depth/confidence relative to its frame count.
 /// Shared by the per-scan card badge (`ScanCard.dataIntegrityWarning`) and the location-tile
-/// rollup so both apply the identical threshold. LiDAR-only: non-LiDAR ("lite mode") devices never
-/// capture depth/confidence, so their absence is expected there, not a defect.
+/// rollup so both apply the identical threshold. LiDAR-only: a scan captured as class 2 (no LiDAR,
+/// real or simulated in Developer Mode) never has depth/confidence, so their absence is expected
+/// there, not a defect. The class is the SCAN's (`CapturedScan.capturedWithLiDAR`), not the
+/// device's current setting, so switching classes never re-judges older scans.
 enum CaptureIntegrity {
     /// Modalities that fell below the floor (e.g. "depth (1/40)"), or `[]` if the capture is OK,
     /// too small to judge, or non-LiDAR. Counts come from the scan's raw_data subdirectories.
-    static func deficiencies(images: Int, cameras: Int, depth: Int, confidence: Int) -> [String] {
-        guard ARCoverageView.supportsLiDAR else { return [] }
+    static func deficiencies(images: Int, cameras: Int, depth: Int, confidence: Int,
+                             capturedWithLiDAR: Bool) -> [String] {
+        guard capturedWithLiDAR else { return [] }
         let frames = max(images, cameras)
         guard frames >= AppConstants.captureIntegrityMinFrames else { return [] } // too small to judge
         let floorCount = Int(Double(frames) * AppConstants.captureIntegrityMinFraction)
@@ -842,7 +845,7 @@ struct LocationGridTile: View {
             let previewURL = latest.modelPreviewURL
             let fallbackURL = latest.thumbnailURL
             let worldMapPaths = location.roomScans.map { $0.worldMapURL.path }   // focus scans have no map by design
-            let rawDirs = location.roomScans.map { $0.rawDataPath }
+            let rawDirs = location.roomScans.map { ($0.rawDataPath, $0.capturedWithLiDAR) }
 
             // Missing-worldmap flag off-main.
             hasMissingWorldMap = await Task.detached(priority: .utility) {
@@ -857,10 +860,11 @@ struct LocationGridTile: View {
                 func count(_ dir: URL, _ sub: String) -> Int {
                     (try? fm.contentsOfDirectory(atPath: dir.appendingPathComponent(sub).path))?.count ?? 0
                 }
-                return rawDirs.contains { dir in
+                return rawDirs.contains { dir, lidar in
                     !CaptureIntegrity.deficiencies(
                         images: count(dir, "images"), cameras: count(dir, "cameras"),
-                        depth: count(dir, "depth"), confidence: count(dir, "confidence")
+                        depth: count(dir, "depth"), confidence: count(dir, "confidence"),
+                        capturedWithLiDAR: lidar
                     ).isEmpty
                 }
             }.value
@@ -1341,7 +1345,9 @@ struct ScanCard: View {
         guard let c = itemCounts else { return nil }
         // Shared rule with the location-tile rollup (see CaptureIntegrity). Returns [] on
         // non-LiDAR / too-few-frames, so we never warn where depth absence is expected.
-        let deficient = CaptureIntegrity.deficiencies(images: c.images, cameras: c.cameras, depth: c.depth, confidence: c.confidence)
+        let deficient = CaptureIntegrity.deficiencies(images: c.images, cameras: c.cameras, depth: c.depth,
+                                                      confidence: c.confidence,
+                                                      capturedWithLiDAR: scan.capturedWithLiDAR)
         guard !deficient.isEmpty else { return nil }
         let frames = max(c.images, c.cameras)
         return "This scan recorded \(frames) frames but only \(deficient.joined(separator: " and ")). "

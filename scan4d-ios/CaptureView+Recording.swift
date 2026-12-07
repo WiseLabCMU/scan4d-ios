@@ -383,6 +383,16 @@ extension CaptureView {
         let scanCase = scanStore.activeScanCase
         // Snapshot detected semantic display classes for metadata (populated by RoomPlan coordinator)
         capSession.semanticClassesDetected = scanStats.detectedClasses
+        // Class 2 (no LiDAR, real or simulated): ARKit's labelled planes are this scan's geometry
+        // and labels (PlaneModel, built at save). Snapshot them NOW, at the Stop tap, while the
+        // session is live and still detecting planes — by value, so nothing holds ARKit's anchors.
+        let planeSamples: [PlaneSample] = ARCoverageView.supportsLiDAR ? [] :
+            (currentARSession?.currentFrame?.anchors ?? []).compactMap { anchor in
+                (anchor as? ARPlaneAnchor).map(PlaneSample.init(anchor:))
+            }
+        if !ARCoverageView.supportsLiDAR {
+            capSession.semanticClassesDetected = PlaneModel.labels(in: planeSamples)
+        }
         // Snapshot final photo-coverage stats for metadata (populated by the coverage grid)
         if scanStats.photoCoverageOccupied > 0 {
             capSession.photoCoverageStats = FrameCaptureSession.PhotoCoverageSummary(
@@ -397,6 +407,7 @@ extension CaptureView {
             DispatchQueue.main.async {
                 self.finishStopRecording(rawDataPath: rawDataPath, locationId: locationId,
                                          scanCase: scanCase, sweepCoverage: sweepCoverage,
+                                         planeSamples: planeSamples,
                                          completion: completion)
             }
         }
@@ -405,6 +416,7 @@ extension CaptureView {
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     private func finishStopRecording(rawDataPath: URL?, locationId: UUID?, scanCase: ScanCase,
                                      sweepCoverage: SweepCoverageSnapshot?,
+                                     planeSamples: [PlaneSample] = [],
                                      completion: ((CapturedScan?) -> Void)? = nil) {
         // SNAPSHOT the mesh from the still-active AR session: a handful of memcpys (raw vertex/face
         // buffers + segmentation pixels + camera matrices), all by value. This is the only mesh work
@@ -469,14 +481,15 @@ extension CaptureView {
         guard let snapshot = finalSnapshot else {
             // No live mesh to snapshot. Two distinct cases land here:
             //
-            // LITE MODE (no LiDAR): a meshless snapshot is the NORM — this device never has
-            // ARMeshAnchors — not a tracking loss. Feature-based world maps still work without
-            // LiDAR (older Lite builds saved them and their rescans relocalize from them), so
-            // export the map and route through the normal pendingScan flow: a new space still
-            // gets its name prompt, and the scan saves with an empty mesh (the backend
-            // reconstructs geometry from the raw frames). Regression fixed 2026-07-22: this
-            // guard's recovery path silently saved every Lite scan as an unnamed
-            // "Recovered Scan" with no world map.
+            // CLASS 2 (no LiDAR, real or simulated): a meshless snapshot is the NORM — the
+            // capture never has ARMeshAnchors — not a tracking loss. Feature-based world maps
+            // still work without LiDAR (older Lite builds saved them and their rescans relocalize
+            // from them), so export the map and route through the normal pendingScan flow: a new
+            // space still gets its name prompt. The scan saves the plane model in place of the
+            // mesh (PlaneModel: ARKit's labelled planes + the map's feature points, with
+            // face_classes.bin and roomplan.json), or an empty mesh when ARKit found no plane.
+            // Regression fixed 2026-07-22: this guard's recovery path silently saved every Lite
+            // scan as an unnamed "Recovered Scan" with no world map.
             //
             // VIO LOSS (LiDAR device, tracking relocalizing at Stop): ARKit dropped its mesh
             // anchors, and a relocalizing session's map is unreliable — preserve the raw
@@ -494,14 +507,40 @@ extension CaptureView {
             if completion == nil, !ARCoverageView.supportsLiDAR, rawFrameCount > 0 {
                 isRecording = false
                 saveMessage = "Saving World Map..."
+                let writeRoom = UserDefaults.standard.bool(forKey: AppConstants.Key.semanticLabeling)
                 VertexColorAccumulator.exportWorldMap(from: currentARSession) { mapURL, mapSuspect in
+                  DispatchQueue.global(qos: .userInitiated).async {
+                    // The plane model, off main (grid triangulation + OBJ text). Feature points
+                    // come from the sidecar exportWorldMap just wrote beside the map; no map →
+                    // planes only.
+                    let points = mapURL
+                        .flatMap { try? Data(contentsOf: FeaturePointCloudFile.tempURL(besideWorldMap: $0)) }
+                        .flatMap(FeaturePointCloudFile.decodePoints) ?? []
+                    let model = PlaneModel.build(planes: planeSamples, featurePoints: points)
+                    if let model, let rawDir = rawDataPath {
+                        // Raw artifacts beside the frames; saveScan promotes both to the scan
+                        // directory. .atomic for the same hard-link invariant as the class 1
+                        // face_classes.bin write. roomplan.json follows the Semantic Labeling
+                        // switch, as RoomPlan does on class 1.
+                        try? model.faceClasses.write(to: rawDir.appendingPathComponent("face_classes.bin"),
+                                                     options: .atomic)
+                        if writeRoom, let json = model.roomJSON() {
+                            try? json.write(to: rawDir.appendingPathComponent("roomplan.json"), options: .atomic)
+                        }
+                    }
+                    PerfDiag.log("class 2 plane model: planes=\(planeSamples.count) points=\(points.count) "
+                        + "vertices=\(model?.vertexCount ?? 0) faces=\(model?.faceCount ?? 0) "
+                        + "surfaces=\(model?.room.surfaces.count ?? 0) objects=\(model?.room.objects.count ?? 0)")
+                    let meshData = model?.obj ?? Data()
+                    let vertexColors = model.flatMap { VertexColorAccumulator.generateNormalsColors(objData: $0.obj) }
                     DispatchQueue.main.async {
                         // A nil mapURL degrades to a mapless (non-relocalizable) scan rather
                         // than a Retry/Discard alert — the raw frames are the payload on this
                         // device class, and the name prompt below must still happen.
                         self.pendingScan = PendingScanData(
-                            locationId: locationId, meshData: Data(), vertexCount: 0, faceCount: 0,
-                            rawDataPath: rawDataPath, vertexColors: nil, worldMapURL: mapURL,
+                            locationId: locationId, meshData: meshData,
+                            vertexCount: model?.vertexCount ?? 0, faceCount: model?.faceCount ?? 0,
+                            rawDataPath: rawDataPath, vertexColors: vertexColors, worldMapURL: mapURL,
                             thumbnailData: thumbnailData, scanCase: scanCase,
                             sweepCoverage: sweepCoverage,
                             worldMapSuspect: mapSuspect)
@@ -516,6 +555,7 @@ extension CaptureView {
                             self.showNamePrompt = true
                         }
                     }
+                  }
                 }
                 return
             }

@@ -91,8 +91,9 @@ struct ARCoverageView: UIViewRepresentable {
     /// the world, and that placement goes to the engine for the region gate.
     var focusBox: FocusBoxPlacement?
 
-    /// Whether this device has LiDAR for scene reconstruction and depth capture.
-    static let supportsLiDAR = ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
+    /// Whether captures run with LiDAR scene reconstruction and depth: class 1 (`DeviceClass`).
+    /// False on class 2 hardware and on a LiDAR device running as class 2 in Developer Mode.
+    static var supportsLiDAR: Bool { DeviceClass.current.hasLiDAR }
 
     /// Human-readable labels for each supported video format, for the dev settings picker.
     static var availableVideoFormats: [String] {
@@ -2313,6 +2314,11 @@ struct ARCoverageView: UIViewRepresentable {
         func startRoomPlanSession(arSession: ARSession) {
             let semanticEnabled = UserDefaults.standard.bool(forKey: AppConstants.Key.semanticLabeling)
             guard semanticEnabled else { return }
+            // Class 2 has no RoomPlan; its labels come from ARKit's planes at save (PlaneModel).
+            guard DeviceClass.allowsRoomPlan else {
+                PerfDiag.log("RoomPlan not started: capturing as class \(DeviceClass.current.rawValue) (planes only)")
+                return
+            }
             // Guard against leaking a still-live session (e.g. an analysis session that wasn't torn
             // down first): stop it before replacing the reference. Normally stopAnalysis runs first.
             if roomCaptureSession != nil {
@@ -2356,7 +2362,7 @@ struct ARCoverageView: UIViewRepresentable {
                 config.frameSemantics.insert(.personSegmentationWithDepth)
                 changed = true
             }
-            if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth),
+            if DeviceClass.allowsSceneDepth,
                !config.frameSemantics.contains(.sceneDepth) {
                 config.frameSemantics.insert(.sceneDepth)
                 changed = true
@@ -2462,6 +2468,8 @@ struct ARCoverageView: UIViewRepresentable {
         /// the Privacy Filter is off. This enables door/screen/person detection unconditionally.
         func startAnalysisRoomPlanSession(arSession: ARSession) {
             guard roomCaptureSession == nil else { return } // don't double-start
+            // Class 2 (real or simulated) runs the sweep without RoomPlan, as class 2 hardware must.
+            guard DeviceClass.allowsRoomPlan else { return }
             // [MemDiag] Analysis runs a RoomCaptureSession BEFORE recording, so it pre-loads RoomPlan's
             // (and personSeg's) CoreML models. This marker makes the log self-honest: if it appears
             // before RECORD-START, a later RP-READY≈0 means "already loaded here", not "RoomPlan free".
@@ -6142,6 +6150,8 @@ struct ARCoverageView: UIViewRepresentable {
             wanted.insert(.sceneDepth)
         }
         var changed = false
+        // Class 2 (real or simulated) never asks for LiDAR depth.
+        if !DeviceClass.allowsSceneDepth { wanted.remove(.sceneDepth) }
         for semantic in [ARConfiguration.FrameSemantics.sceneDepth, .personSegmentationWithDepth]
         where wanted.contains(semantic) && !config.frameSemantics.contains(semantic)
             && ARWorldTrackingConfiguration.supportsFrameSemantics(semantic) {
@@ -6187,6 +6197,12 @@ struct ARCoverageView: UIViewRepresentable {
             } else {
                 config.sceneReconstruction = []
             }
+        }
+        if enableMeshReconstruction && !supportsLiDAR {
+            // Class 2 recording: no mesh, so ARKit's labelled planes are the scan's geometry and
+            // its semantic labels (PlaneModel, written at save in place of the mesh and RoomPlan's
+            // room). Plane detection runs on every ARKit device, LiDAR or not.
+            config.planeDetection = [.horizontal, .vertical]
         }
         if enablePlaneDetection {
             // Ghost auto-align (alignment phase only): classified wall/floor ARPlaneAnchors are the
@@ -6269,7 +6285,7 @@ struct ARCoverageView: UIViewRepresentable {
             if ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth) {
                 config.frameSemantics.insert(.personSegmentationWithDepth)
             }
-            if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) {
+            if DeviceClass.allowsSceneDepth {
                 config.frameSemantics.insert(.sceneDepth)
             }
         }
