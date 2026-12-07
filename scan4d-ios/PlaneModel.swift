@@ -23,6 +23,8 @@ nonisolated struct PlaneSample: Sendable {
     /// `ARPlaneAnchor.planeExtent.rotationOnYAxis`: turns the local X axis onto the extent's long
     /// side, which is the axis a horizontal plane's box is aligned to.
     var extentRotation: Float = 0
+    /// Whether `label` is one ARKit gave the plane earlier and has since dropped (`PlaneLabels`).
+    var labelKept = false
 }
 
 #if canImport(ARKit)
@@ -252,6 +254,7 @@ nonisolated struct PlaneModel {
         if let floorY {
             line += String(format: " (%+.2f..%+.2f over floor)", low - floorY, high - floorY)
         }
+        if plane.sample.labelKept { line += ", label kept (ARKit now has none)" }
         if phantom { line += " PHANTOM: under the floor, left out" }
         return line
     }

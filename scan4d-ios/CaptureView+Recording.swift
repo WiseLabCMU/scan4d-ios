@@ -386,10 +386,12 @@ extension CaptureView {
         // Class 2 (no LiDAR, real or simulated): ARKit's labelled planes are this scan's geometry
         // and labels (PlaneModel, built at save). Snapshot them NOW, at the Stop tap, while the
         // session is live and still detecting planes — by value, so nothing holds ARKit's anchors.
+        // A plane ARKit has dropped the label of keeps its last one (PlaneLabels).
         let planeSamples: [PlaneSample] = ARCoverageView.supportsLiDAR ? [] :
-            (currentARSession?.currentFrame?.anchors ?? []).compactMap { anchor in
-                (anchor as? ARPlaneAnchor).map(PlaneSample.init(anchor:))
-            }
+            (scanStore.planeLabelsAtStop?() ?? PlaneLabels()).relabel(
+                (currentARSession?.currentFrame?.anchors ?? []).compactMap { anchor in
+                    (anchor as? ARPlaneAnchor).map(PlaneSample.init(anchor:))
+                })
         if !ARCoverageView.supportsLiDAR {
             capSession.semanticClassesDetected = PlaneModel.labels(in: planeSamples)
         }
@@ -531,7 +533,8 @@ extension CaptureView {
                     PerfDiag.log("class 2 plane model: planes=\(planeSamples.count) points=\(points.count) "
                         + "vertices=\(model?.vertexCount ?? 0) faces=\(model?.faceCount ?? 0) "
                         + "surfaces=\(model?.room.surfaces.count ?? 0) objects=\(model?.room.objects.count ?? 0) "
-                        + "phantoms=\(model?.phantomCount ?? 0) far_points=\(model?.farPointCount ?? 0)")
+                        + "phantoms=\(model?.phantomCount ?? 0) far_points=\(model?.farPointCount ?? 0) "
+                        + "labels_kept=\(planeSamples.filter(\.labelKept).count)")
                     // One line per plane: what a missing label or a stray surface traces back to.
                     for line in model?.report ?? [] { PerfDiag.log("class 2 plane: \(line)") }
                     let meshData = model?.obj ?? Data()

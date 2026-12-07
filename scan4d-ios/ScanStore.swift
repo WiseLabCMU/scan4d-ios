@@ -610,6 +610,10 @@ class ScanStore {
     /// returns nil (or the hook is nil) when the capture view is gone. Never call
     /// `freezeSweepCoverage` for a readout: it stops the sweep.
     @ObservationIgnored var sweepCoverageLiveStats: (() -> SweepCoverageLiveStats?)?
+    /// The class 2 plane labels noted during this capture (`PlaneLabels`), for the Stop tap's plane
+    /// snapshot. Populated by ARCoverageView; called on MAIN. nil (or the hook is nil) when the
+    /// capture view is gone.
+    @ObservationIgnored var planeLabelsAtStop: (() -> PlaneLabels?)?
     /// Re-runs the AR session's configuration if no frames have been delivered for several
     /// seconds — the record button's escape from a wedged capture graph (set by ARCoverageView;
     /// called from the record tap's "establishing tracking" bounce).

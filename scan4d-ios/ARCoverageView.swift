@@ -174,6 +174,10 @@ struct ARCoverageView: UIViewRepresentable {
         scanStore?.sweepCoverageLiveStats = { [weak coordinator = context.coordinator] in
             coordinator?.sweepCoverage.liveStats()
         }
+        // Class 2 plane labels noted while recording (PlaneLabels). Main-thread, at the Stop tap.
+        scanStore?.planeLabelsAtStop = { [weak coordinator = context.coordinator] in
+            coordinator?.planeLabels.snapshot
+        }
         // Record-tap escape hatch: lets CaptureView revive a wedged capture graph (no frames
         // flowing) when the "establishing tracking" gate keeps bouncing the record button.
         scanStore?.reviveARSession = { [weak coordinator = context.coordinator] in
@@ -510,6 +514,15 @@ struct ARCoverageView: UIViewRepresentable {
 
         // Detect recording state change → switch AR session config
         if recordingChanged {
+            if isRecording, !DeviceClass.current.hasLiDAR {
+                // Class 2 labels stick (PlaneLabels). Reset before the delegate queue starts noting:
+                // a new scan starts with none, an extend with what the scan it extends saved.
+                let labels = PlaneLabels(scanBesideWorldMap: initialWorldMapURL)
+                context.coordinator.planeLabels.reset(to: labels)
+                if initialWorldMapURL != nil {
+                    PerfDiag.log("record-start: class 2 plane labels from the extended scan: \(labels.count)")
+                }
+            }
             context.coordinator.isRecording.store(isRecording, ordering: .relaxed)
             if isRecording {
                 // Upgrade to full scene reconstruction via makeConfiguration — ensures a
@@ -1218,6 +1231,8 @@ struct ARCoverageView: UIViewRepresentable {
         /// Sweep-derived observed-space record: the null-case field for change detection (space
         /// that was looked at and found unchanged). Built from poses + depth only.
         let sweepCoverage = SweepCoverageRecorder()
+        /// Class 2: the last label ARKit gave each plane while recording (PlaneLabels).
+        let planeLabels = PlaneLabelMemory()
         /// Per-anchor vertex/face counts — avoids reading geometry from session.currentFrame
         /// which pins ARFrame memory alive and triggers "retaining N ARFrames" warnings.
         private var anchorVertexCounts: [UUID: Int] = [:]
@@ -2143,7 +2158,7 @@ struct ARCoverageView: UIViewRepresentable {
 
             let triangles = Self.worldTriangles(plane)
             guard !triangles.faces.isEmpty else { return }
-            let label = PlaneSample.label(plane.classification)
+            let label = planeLabels.label(for: anchorId, now: PlaneSample.label(plane.classification))
             let colorStr = activeMeshColor
 
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -3494,6 +3509,7 @@ struct ARCoverageView: UIViewRepresentable {
                     buildWireframeForAnchor(mesh)
                     locDiagSampleAnchorForICP(mesh) // 0.2 ICP feed (AR + VR; no-op unless perfDiag)
                 } else if let plane = anchor as? ARPlaneAnchor, !DeviceClass.current.hasLiDAR {
+                    planeLabels.note(plane.identifier, PlaneSample.label(plane.classification))
                     buildPlaneOverlay(plane) // class 2: planes are the live geometry
                 }
             }
@@ -3536,6 +3552,7 @@ struct ARCoverageView: UIViewRepresentable {
                     buildWireframeForAnchor(mesh)
                     locDiagSampleAnchorForICP(mesh) // 0.2 ICP feed (AR + VR; no-op unless perfDiag)
                 } else if let plane = anchor as? ARPlaneAnchor, !DeviceClass.current.hasLiDAR {
+                    planeLabels.note(plane.identifier, PlaneSample.label(plane.classification))
                     buildPlaneOverlay(plane) // class 2: planes are the live geometry
                 }
             }
