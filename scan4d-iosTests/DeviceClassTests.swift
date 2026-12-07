@@ -53,6 +53,13 @@ final class DeviceClassTests: XCTestCase {
                        .lidar)
     }
 
+    func testDiagnosticsLineSaysWhenTheClassIsSimulated() {
+        XCTAssertEqual(DeviceClass.diagnosticsLine(current: .noLiDAR, hardware: .noLiDAR), "Class 2 (no LiDAR)")
+        XCTAssertEqual(DeviceClass.diagnosticsLine(current: .lidar, hardware: .lidar), "Class 1 (LiDAR)")
+        XCTAssertEqual(DeviceClass.diagnosticsLine(current: .noLiDAR, hardware: .lidar),
+                       "Class 2 (no LiDAR), simulated on Class 1 (LiDAR) hardware")
+    }
+
     // MARK: Per-scan class
 
     func testScanRemembersItsClass() {

@@ -530,7 +530,10 @@ extension CaptureView {
                     }
                     PerfDiag.log("class 2 plane model: planes=\(planeSamples.count) points=\(points.count) "
                         + "vertices=\(model?.vertexCount ?? 0) faces=\(model?.faceCount ?? 0) "
-                        + "surfaces=\(model?.room.surfaces.count ?? 0) objects=\(model?.room.objects.count ?? 0)")
+                        + "surfaces=\(model?.room.surfaces.count ?? 0) objects=\(model?.room.objects.count ?? 0) "
+                        + "phantoms=\(model?.phantomCount ?? 0)")
+                    // One line per plane: what a missing label or a stray surface traces back to.
+                    for line in model?.report ?? [] { PerfDiag.log("class 2 plane: \(line)") }
                     let meshData = model?.obj ?? Data()
                     let vertexColors = model.flatMap { VertexColorAccumulator.generateNormalsColors(objData: $0.obj) }
                     DispatchQueue.main.async {

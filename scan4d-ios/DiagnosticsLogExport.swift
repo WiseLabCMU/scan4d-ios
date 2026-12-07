@@ -57,6 +57,7 @@ enum DiagnosticsLogExport {
         let header = """
         Scan4D diagnostics — \(lines.count) entries
         device: \(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)
+        device class: \(DeviceClass.diagnosticsLine(current: DeviceClass.current, hardware: DeviceClass.hardware)) (at export; each capture's own is on its RECORD-START line)
         performance diagnostics: \(PerfDiag.enabled ? "ON" : "OFF — most tuning lines are suppressed")
         build: \(buildConfiguration)
 

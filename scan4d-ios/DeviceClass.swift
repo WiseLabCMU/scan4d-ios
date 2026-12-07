@@ -75,6 +75,13 @@ nonisolated enum DeviceClass: Int, CaseIterable, Comparable, Sendable {
     /// The small label the capture screen shows on class 2, real or simulated.
     static let captureLabel = "Depth estimate only"
 
+    /// The diagnostics header's line: the class captures run as, and the hardware's when the two
+    /// differ. Pure, for tests; the header passes `current` and `hardware`.
+    static func diagnosticsLine(current: DeviceClass, hardware: DeviceClass) -> String {
+        current == hardware ? current.settingsName
+            : "\(current.settingsName), simulated on \(hardware.settingsName) hardware"
+    }
+
     /// The name Settings shows for this class.
     var settingsName: String {
         switch self {

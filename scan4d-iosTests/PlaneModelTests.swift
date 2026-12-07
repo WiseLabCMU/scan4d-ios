@@ -245,6 +245,72 @@ final class PlaneModelTests: XCTestCase {
         XCTAssertEqual(model.classesDetected, ["floor", "table"])
     }
 
+    // MARK: Phantoms under the floor
+    //
+    // The first class 2 device scan: a carpet-tile office where ARKit put a second "floor" 44 cm
+    // under the real one and a "wall" from 0.09 to 1.6 m below it, both the same carpet at the
+    // wrong depth. The room is the 6.8 x 4.4 m main floor at y = 0 here.
+
+    private var mainFloor: PlaneSample { horizontal(.floor, at: SIMD3(0, 0, 0), w: 6.8, h: 4.4) }
+
+    func testPhantomFloorUnderTheFloorIsLeftOut() throws {
+        let floor = mainFloor
+        let phantom = horizontal(.floor, at: SIMD3(-2, -0.44, 1), w: 2.5, h: 2.1)
+        let model = try XCTUnwrap(PlaneModel.build(planes: [floor, phantom], featurePoints: []))
+        XCTAssertEqual(model.phantomCount, 1)
+        XCTAssertEqual(model.room.surfaces.map(\.id), [floor.id.uuidString])
+        let floorOnly = try XCTUnwrap(PlaneModel.build(planes: [floor], featurePoints: []))
+        XCTAssertEqual(model.faceCount, floorOnly.faceCount, "no phantom faces in mesh.obj")
+        XCTAssertEqual(model.faceClasses.count, model.faceCount)
+    }
+
+    func testPhantomWallUnderTheFloorIsLeftOut() throws {
+        let phantom = wallFacingPlusZ(.wall, at: SIMD3(0.2, -0.85, 1), w: 0.7, h: 1.5)  // y -1.6..-0.1
+        let model = try XCTUnwrap(PlaneModel.build(planes: [mainFloor, phantom], featurePoints: []))
+        XCTAssertEqual(model.phantomCount, 1)
+        XCTAssertEqual(model.room.surfaces.map(\.category), ["floor"])
+    }
+
+    func testLowerFloorBesideTheFloorIsKept() throws {
+        // A step down into the next area lies beside the floor, not under it.
+        let lower = horizontal(.floor, at: SIMD3(5, -0.2, 0), w: 3, h: 3)
+        let model = try XCTUnwrap(PlaneModel.build(planes: [mainFloor, lower], featurePoints: []))
+        XCTAssertEqual(model.phantomCount, 0)
+        XCTAssertEqual(model.room.surfaces.count, 2)
+    }
+
+    func testWallDippingBelowTheFloorIsKept() throws {
+        // ARKit's wall planes often run a little past the floor line; only the top counts.
+        let wall = wallFacingPlusZ(.wall, at: SIMD3(0, 1.15, -2.2), w: 4, h: 2.5)       // y -0.1..2.4
+        let model = try XCTUnwrap(PlaneModel.build(planes: [mainFloor, wall], featurePoints: []))
+        XCTAssertEqual(model.phantomCount, 0)
+        XCTAssertEqual(Set(model.room.surfaces.map(\.category)), ["floor", "wall"])
+    }
+
+    func testFurnitureStandsOnTheLargestFloorNotTheLowest() throws {
+        let lowerBeside = horizontal(.floor, at: SIMD3(5, -0.3, 0), w: 1, h: 1)
+        let table = horizontal(.table, at: SIMD3(1, 0.75, 0), w: 1.2, h: 0.8)
+        let model = try XCTUnwrap(PlaneModel.build(planes: [lowerBeside, mainFloor, table], featurePoints: []))
+        let box = try XCTUnwrap(model.room.objects.first)
+        XCTAssertEqual(box.dimensions.height, 0.75, accuracy: 1e-4)
+        XCTAssertEqual(column(box.transform, 3).y, 0.375, accuracy: 1e-4)
+    }
+
+    func testLabelsLeaveOutPhantoms() {
+        let phantom = wallFacingPlusZ(.wall, at: SIMD3(0.2, -0.85, 1), w: 0.7, h: 1.5)
+        XCTAssertEqual(PlaneModel.labels(in: [mainFloor, phantom]), ["floor"])
+    }
+
+    func testReportHasALinePerPlane() throws {
+        let desk = horizontal(.none, at: SIMD3(1, 0.74, 0), w: 1, h: 0.9)
+        let phantom = horizontal(.floor, at: SIMD3(-2, -0.44, 1), w: 2.5, h: 2.1)
+        let model = try XCTUnwrap(PlaneModel.build(planes: [mainFloor, desk, phantom], featurePoints: []))
+        XCTAssertEqual(model.report.count, 3)
+        XCTAssertTrue(model.report.contains { $0.hasPrefix("none H 0.90 m2") && $0.contains("+0.74..+0.74 over floor") },
+                      model.report.joined(separator: "\n"))
+        XCTAssertEqual(model.report.filter { $0.contains("PHANTOM") }.count, 1)
+    }
+
     func testClass1MeshIsNotAPlaneModel() {
         XCTAssertFalse(PlaneModel.isPlaneModelOBJ(Data("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n".utf8)))
     }
