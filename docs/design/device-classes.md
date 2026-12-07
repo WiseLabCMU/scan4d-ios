@@ -30,7 +30,8 @@ classes, and what comes next. The behaviour is specified in
    [issue #148](https://github.com/WiseLabCMU/scan4d-ios/issues/148).
 2. **The class 2 preview is the plane model, photo-colored.** Each plane's outline is
    filled with a 5 cm triangle grid, and the world map's sparse feature points are added as
-   vertices no face uses, drawn as points. Process colors both from the saved photos, as it
+   vertices no face uses, drawn as points. Strays far out from the rest of the points are
+   left out (`PlaneModel.nearPoints`); `arkit_features.bin` keeps the full cloud. Process colors both from the saved photos, as it
    colors a class 1 mesh. The points show some of what the planes miss (furniture, clutter).
 3. **Release builds keep requiring LiDAR.** Class 2 hardware runs local debug builds only.
    Dropping `UIRequiredDeviceCapabilities` would be hard to undo: App Store review generally
@@ -75,8 +76,9 @@ world map all worked. Tracking stayed normal throughout. ARKit found 24 planes:
 - **Phantoms.** Both phantoms show the same carpet as the real floor, at the wrong depth: in
   the photos they land on the carpet. A repeating texture such as carpet tiles can fool
   depth estimated from the camera alone. Nothing can be seen under a floor that the camera
-  saw from above, so the plane model now leaves out any plane lying wholly below the main
-  floor and mostly under it (`FramedPlane.isPhantom`). A real step down lies beside the
+  saw from above, so the plane model now leaves out any plane lying mostly below the main
+  floor and partly under it (`FramedPlane.isPhantom`; the rule as changed after the
+  [second run](#second-device-run-2026-12-07)). A real step down lies beside the
   floor and is kept. The main floor is the largest floor plane, not the lowest, since the
   lowest is where phantoms appear.
 - **Furniture.** ARKit found most of the furniture tops as planes but labelled none of them,
@@ -93,19 +95,72 @@ world map all worked. Tracking stayed normal throughout. ARKit found 24 planes:
   carries each capture's class, and the save logs one line per plane, so the next run
   explains itself.
 
+## Second device run (2026-12-07)
+
+The same iPhone, with the live plane view, the first phantom rule and the per-plane log. Two
+scans: a 99-second walk of a large, cluttered room as a new scan, then the office again as a
+Rescan that extended the first scan (89 seconds). Tracking stayed normal throughout.
+
+The large room gave 13 planes:
+
+| Planes | Count | What they were |
+| :--- | :--- | :--- |
+| Labelled floor | 1 | The floor, 34 m² |
+| Labelled wall | 1 | 1.3 m² |
+| Labelled ceiling | 1 | 1.1 m², 3.2 m up: the first ceiling label seen on class 2 |
+| Unlabelled, horizontal | 7 | Two more ceiling patches at that height; five furniture tops 0.71 to 0.90 m above the floor |
+| Unlabelled, vertical | 3 | 0.2 to 3.3 m² |
+
+The Rescan kept the first scan's anchors, so the office's saved planes are both walks
+together:
+
+| Office planes | First scan | After the Rescan |
+| :--- | :--- | :--- |
+| Floor | 14.9 m² | 16.8 m² |
+| Vertical (walls, door, unlabelled; no phantoms) | 12.2 m² | 17.4 m² |
+| Horizontal, 2.9 m up or higher (ceiling) | 1.8 m² | 6.9 m² |
+| Furniture tops, 0.6 to 1.2 m up | 2.4 m² | 4.1 m² |
+
+- **Phantoms.** The phantom floor was left out. The phantom wall was kept: on this walk its
+  top edge came up to 4 cm below the floor, inside the 5 cm margin the first rule asked of
+  the whole plane. The rule now measures points 20 cm apart on the plane: a phantom has at
+  least half of them 5 cm or more below the main floor, and at least a quarter of them both
+  below it and right under it. That catches all three phantoms seen so far (98 to 100% of
+  the two walls and 67% of the floor below and under) and keeps a wall whose bottom edge
+  dips below the floor.
+- **Stray feature points.** Two of the large room's 7,942 points were 12.7 and 49 km out,
+  while 95% were within 4.1 m of the middle of the cloud. The office's points reached 36 m
+  out, stretching `mesh.obj`'s bounds to 40 by 22 m around a room about 7 by 5 m. Every
+  reader that frames on a mesh's bounds would frame on them. `mesh.obj` now leaves out a
+  point farther from the middle than both 10 m and three times the distance 95% of the
+  points are within.
+- **Registration on planes.** The Rescan relocalized against the first scan's map in 2.2 s,
+  and save registration matched 1 floor and 3 walls to the first scan's planes, bringing the
+  RMS from 28.8 to 13.7 mm with a 6 cm, 1.6° correction. This is the first measure of
+  registration on class 2 planes.
+- **Labels change between walks.** On the Rescan the door plane and the partition's wall
+  plane came back unlabelled, while four more planes were labelled wall. ARKit relabels a
+  plane as it sees more of it; the saved label is the one at Stop.
+- **Walls.** The large room's clutter hid most of its walls: about 4.6 m² of vertical plane
+  in all. In the office, the second walk added about 5 m² of vertical plane and 5 m² of
+  ceiling. How much of that the live plane view gave, rather than the second walk itself,
+  this run cannot separate.
+
 ## Known limits of class 2
 
-- Blank painted walls and glass give ARKit little to detect, so walls can be missing or
-  partial. The live plane view shows the gaps while there is still time to fill them.
+- Blank painted walls, glass, and clutter in front of the walls give ARKit little to detect,
+  so walls can be missing or partial. The live plane view shows the gaps while there is
+  still time to fill them.
 - ARKit often leaves furniture tops and the ceiling unlabelled, and finds no chair seats.
 - ARKit's door and window labels on planes are less reliable than RoomPlan's; the first
-  scan's door plane also took in the wall beside the door.
+  scan's door plane also took in the wall beside the door, and lost its label on the
+  Rescan. A plane's label can change between walks.
 - Colorize runs without occlusion and the photo-coverage figures stay empty (no depth).
 - On a LiDAR device capturing as class 2, ARKit may still use the sensor for plane
   detection, so simulated class 2 can look better than real class 2 hardware.
 - Process's registration and ghost-proxy steps run on the plane model's files as on a class
-  1 mesh; the proxy built and the rescan relocalized in the first device scan, but how well
-  registration works on planes is not yet measured.
+  1 mesh. One measure so far: a Rescan registered onto the first scan's planes at 13.7 mm
+  RMS (1 floor, 3 walls matched).
 
 ## Follow-ups
 
@@ -122,7 +177,7 @@ world map all worked. Tracking stayed normal throughout. ARKit found 24 planes:
   fused into a mesh, to see what class 2 can produce without LiDAR.
 - **Renaming** of the room-label file and categories:
   [issue #148](https://github.com/WiseLabCMU/scan4d-ios/issues/148).
-- **Device test.** Real class 2 hardware: done
-  ([record](../testing/2026-12-07-class-2-device-scan.md)). Still to do: one room scanned as
-  class 1 and as class 2 on a LiDAR device, and the first room again with the live plane
-  view, recorded in [docs/testing/](../testing/).
+- **Device test.** Real class 2 hardware: done twice
+  ([first scan](../testing/2026-12-07-class-2-device-scan.md),
+  [second run](../testing/2026-12-07-class-2-second-run.md)). Still to do: one room scanned
+  as class 1 and as class 2 on a LiDAR device, recorded in [docs/testing/](../testing/).

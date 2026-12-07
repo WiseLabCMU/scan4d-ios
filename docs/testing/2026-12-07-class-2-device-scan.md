@@ -21,4 +21,4 @@ First scan on real class 2 hardware (no LiDAR) for [REQ-001b](../../REQUIREMENTS
 
 The plane-by-plane analysis is in [design/device-classes.md](../design/device-classes.md#first-device-scan-2026-12-07).
 
-Still to test: one room as class 1 and as class 2 on a LiDAR device (Capture As), and this room again with the live plane view, to see whether it closes the wall gaps.
+Still to test: one room as class 1 and as class 2 on a LiDAR device (Capture As). This room was scanned again with the live plane view in the [second run](2026-12-07-class-2-second-run.md).
