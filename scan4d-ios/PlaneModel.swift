@@ -29,7 +29,7 @@ nonisolated struct PlaneSample: Sendable {
 extension PlaneSample {
     /// A sample from a live anchor. Reads the anchor's geometry once (ARKit bridges a fresh array
     /// on every property access).
-    init(anchor: ARPlaneAnchor) {
+    nonisolated init(anchor: ARPlaneAnchor) {
         let label: SemanticClass
         switch anchor.classification {
         case .wall:    label = .wall
@@ -356,16 +356,20 @@ nonisolated struct FramedPlane {
         bx = simd_length(bx) > 1e-6 ? simd_normalize(bx) : SIMD3(1, 0, 0)
         let bz = simd_cross(bx, up)
         // Footprint in (bx, bz): the plane's extents measured along the box axes.
-        let corners = outline.map { origin + x * $0.x + y * $0.y }
-        let us = corners.map { simd_dot($0, bx) }, ws = corners.map { simd_dot($0, bz) }
+        // Explicit types and no local named like a property: the CI compiler (Xcode 26) reports
+        // a circular reference and gives up type-checking otherwise.
+        let planeOrigin: SIMD3<Float> = origin, planeX: SIMD3<Float> = x, planeY: SIMD3<Float> = y
+        let corners: [SIMD3<Float>] = outline.map { planeOrigin + planeX * $0.x + planeY * $0.y }
+        let us: [Float] = corners.map { simd_dot($0, bx) }
+        let ws: [Float] = corners.map { simd_dot($0, bz) }
         guard let uMin = us.min(), let uMax = us.max(), let wMin = ws.min(), let wMax = ws.max() else { return nil }
-        let mid = bx * ((uMin + uMax) / 2) + bz * ((wMin + wMax) / 2)
-        let origin = SIMD3(mid.x, (top + bottom) / 2, mid.z)
+        let mid: SIMD3<Float> = bx * ((uMin + uMax) / 2) + bz * ((wMin + wMax) / 2)
+        let boxCenter = SIMD3<Float>(mid.x, (top + bottom) / 2, mid.z)
+        let dimensions = RoomPlanExportData.Dimensions(width: uMax - uMin, height: top - bottom,
+                                                       depth: wMax - wMin)
         return RoomPlanExportData.ExportObject(
-            id: sample.id.uuidString, category: category,
-            dimensions: RoomPlanExportData.Dimensions(width: uMax - uMin, height: top - bottom,
-                                                      depth: wMax - wMin),
-            transform: Self.flatten(x: bx, y: up, z: bz, origin: origin),
+            id: sample.id.uuidString, category: category, dimensions: dimensions,
+            transform: Self.flatten(x: bx, y: up, z: bz, origin: boxCenter),
             confidence: "unknown")
     }
 

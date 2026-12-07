@@ -45,13 +45,13 @@ enum FeaturePointCloudFile {
     static let tempExtension = "features"
 
     /// Header size in bytes. Records start at exactly this offset.
-    static let headerByteCount = 128
+    nonisolated static let headerByteCount = 128
 
     /// Version stamped in the `ARKITFEAT` line.
     static let formatVersion = 1
 
     /// Bytes per record: `UInt64` id + three `Float32` coordinates, packed.
-    static let recordByteCount = 20
+    nonisolated static let recordByteCount = 20
 
     // MARK: - Encoding
 
