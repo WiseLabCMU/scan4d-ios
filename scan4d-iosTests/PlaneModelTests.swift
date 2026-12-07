@@ -203,6 +203,31 @@ final class PlaneModelTests: XCTestCase {
         XCTAssertEqual(model.classesDetected, ["floor", "wall"])
     }
 
+    func testStrayFeaturePointsAreLeftOut() throws {
+        // 200 points through a 6 x 3 x 5 m room, and two strays like the messy-room scan's,
+        // 12.7 and 49 km out.
+        var points: [SIMD3<Float>] = []
+        for x in 0..<10 {
+            for y in 0..<4 {
+                for z in 0..<5 { points.append(SIMD3(Float(x) * 0.6 - 3, Float(y) * 0.8, Float(z) - 2)) }
+            }
+        }
+        points += [SIMD3(12_700, 0, 0), SIMD3(-30_000, 5_000, 38_000)]
+        let floor = horizontal(.floor, at: .zero, w: 2, h: 2)
+        let model = try XCTUnwrap(PlaneModel.build(planes: [floor], featurePoints: points))
+        let planesOnly = try XCTUnwrap(PlaneModel.build(planes: [floor], featurePoints: []))
+        XCTAssertEqual(model.vertexCount, planesOnly.vertexCount + 200)
+        XCTAssertEqual(model.farPointCount, 2)
+    }
+
+    func testNearPointsKeepsPointsWithinTheMinimum() {
+        // A tight cloud: 3 x its 95th percentile is under a meter, but 10 m still reaches.
+        let cloud: [SIMD3<Float>] = (0..<50).map { SIMD3(Float($0) * 0.01, 0, 0) }
+        XCTAssertEqual(PlaneModel.nearPoints(cloud + [SIMD3(8, 0, 0)]).count, 51)
+        XCTAssertEqual(PlaneModel.nearPoints(cloud + [SIMD3(8, 0, 0), SIMD3(11, 0, 0)]).count, 51)
+        XCTAssertEqual(PlaneModel.nearPoints([]), [])
+    }
+
     func testTrianglesFaceThePlaneNormal() throws {
         let model = try XCTUnwrap(PlaneModel.build(planes: [horizontal(.floor, at: .zero, w: 1, h: 1)],
                                                    featurePoints: []))
@@ -266,6 +291,14 @@ final class PlaneModelTests: XCTestCase {
 
     func testPhantomWallUnderTheFloorIsLeftOut() throws {
         let phantom = wallFacingPlusZ(.wall, at: SIMD3(0.2, -0.85, 1), w: 0.7, h: 1.5)  // y -1.6..-0.1
+        let model = try XCTUnwrap(PlaneModel.build(planes: [mainFloor, phantom], featurePoints: []))
+        XCTAssertEqual(model.phantomCount, 1)
+        XCTAssertEqual(model.room.surfaces.map(\.category), ["floor"])
+    }
+
+    func testPhantomWallReachingTheFloorLineIsLeftOut() throws {
+        // The rescan's phantom wall: its top edge came up to 4 cm below the floor.
+        let phantom = wallFacingPlusZ(.wall, at: SIMD3(0.15, -0.865, 1.1), w: 0.8, h: 1.65)  // y -1.69..-0.04
         let model = try XCTUnwrap(PlaneModel.build(planes: [mainFloor, phantom], featurePoints: []))
         XCTAssertEqual(model.phantomCount, 1)
         XCTAssertEqual(model.room.surfaces.map(\.category), ["floor"])

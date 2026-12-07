@@ -57,8 +57,9 @@ extension PlaneSample {
 /// it with no schema change:
 ///
 /// - `mesh.obj`: every plane's outline filled with a regular grid of triangles (fine enough for
-///   per-vertex photo color), then the world map's feature points as vertices with no faces.
-///   Readers that draw faces see the planes; readers that take vertices also get the points.
+///   per-vertex photo color), then the world map's feature points as vertices with no faces,
+///   less the strays far out from the rest (`nearPoints`). Readers that draw faces see the planes;
+///   readers that take vertices also get the points.
 /// - `face_classes.bin`: one byte per face, the plane's ARKit label in `ARMeshClassification`'s
 ///   numbering (the two enums share their cases).
 /// - `roomplan.json`: each classified plane as a RoomPlan-style box, `source: "arkit_planes"`.
@@ -79,6 +80,8 @@ nonisolated struct PlaneModel {
     let classesDetected: Set<String>
     /// How many planes were left out as phantoms under the floor.
     let phantomCount: Int
+    /// How many feature points were left out: strays far from the rest, or not finite (`nearPoints`).
+    let farPointCount: Int
     /// One line per plane, kept or left out, for the diagnostics log (`describe(_:floorY:phantom:)`).
     let report: [String]
 
@@ -108,12 +111,20 @@ nonisolated struct PlaneModel {
     static let minObjectHeight: Float = 0.1
     /// Height of the slab drawn for a table or seat with no floor plane below it.
     static let slabHeight: Float = 0.05
-    /// A phantom's top is at least this far (m) below the main floor (`FramedPlane.isPhantom`).
+    /// A point of a plane is below the main floor when it is at least this far (m) under it
+    /// (`FramedPlane.isPhantom`).
     static let phantomDepthMargin: Float = 0.05
-    /// ...and at least this share of it lies right under the main floor.
+    /// A phantom has at least this share of its points below the main floor...
+    static let phantomBelowShare: Float = 0.5
+    /// ...and at least this share both below it and right under its outline.
     static let phantomFloorOverlap: Float = 0.25
-    /// Spacing (m) of the points that share is measured on.
+    /// Spacing (m) of the points those shares are measured on.
     static let phantomSampleCell: Float = 0.2
+    /// A feature point farther from the middle of the cloud than this many times the distance
+    /// that 95% of the points are within is a stray (`nearPoints`)...
+    static let farPointSpread: Float = 3
+    /// ...unless it is within this many meters of the middle.
+    static let farPointMinimum: Float = 10
 
     // MARK: Which planes are kept
 
@@ -182,7 +193,8 @@ nonisolated struct PlaneModel {
             faceCount += grid.faces.count
         }
         guard faceCount > 0 else { return nil }
-        for p in featurePoints where p.x.isFinite && p.y.isFinite && p.z.isFinite {
+        let points = nearPoints(featurePoints)
+        for p in points {
             obj.append(contentsOf: "v \(p.x) \(p.y) \(p.z)\n".utf8)
             vertexCount += 1
         }
@@ -201,7 +213,26 @@ nonisolated struct PlaneModel {
             + set.phantoms.map { describe($0, floorY: floorY, phantom: true) }
         return PlaneModel(obj: obj, vertexCount: vertexCount, faceCount: faceCount,
                           faceClasses: classes, room: room, classesDetected: detected,
-                          phantomCount: set.phantoms.count, report: lines)
+                          phantomCount: set.phantoms.count, farPointCount: featurePoints.count - points.count,
+                          report: lines)
+    }
+
+    /// The finite `points` that are not strays: within `farPointSpread` times the 95th-percentile
+    /// distance of the cloud's middle (its median on each axis), or within `farPointMinimum`,
+    /// whichever reaches farther. A world map can hold a few points far out from the room (a class 2
+    /// scan of a 34 m² room had two, 12.7 and 49 km away; an office scan had points 36 m out).
+    /// As vertices they stretch `mesh.obj`'s bounds for every reader that frames on them. The full
+    /// cloud is still saved as `arkit_features.bin`.
+    static func nearPoints(_ points: [SIMD3<Float>]) -> [SIMD3<Float>] {
+        let finite = points.filter { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }
+        guard !finite.isEmpty else { return [] }
+        func median(_ values: [Float]) -> Float { values.sorted()[values.count / 2] }
+        let middle = SIMD3<Float>(median(finite.map(\.x)), median(finite.map(\.y)), median(finite.map(\.z)))
+        let distances = finite.map { simd_distance($0, middle) }
+        let sorted = distances.sorted()
+        let p95 = sorted[Int(Float(sorted.count - 1) * 0.95)]
+        let limit = max(farPointMinimum, farPointSpread * p95)
+        return zip(finite, distances).filter { $0.1 <= limit }.map(\.0)
     }
 
     /// The labels `build` would record for `planes` (`SemanticClass` raw values): classified

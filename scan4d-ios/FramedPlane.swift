@@ -131,20 +131,27 @@ nonisolated struct FramedPlane {
 
     // MARK: Phantoms under the floor
 
-    /// Whether this plane is a phantom of the floor: wholly below `floor` (its top at least
-    /// `PlaneModel.phantomDepthMargin` down) and, for at least `PlaneModel.phantomFloorOverlap` of
-    /// it, right under the floor. Nothing a camera can see lies under a floor it saw from above.
-    /// ARKit puts a plane there when a repeating texture fools its depth estimate: the first class 2
-    /// device scan (carpet tiles) had a second "floor" 44 cm below the real one and a "wall" 1.6 m
-    /// deep, both photographs of the same carpet. A real lower level (a step down) lies beside the
-    /// floor, not under it, and is kept; so is a wall whose bottom edge dips below the floor.
+    /// Whether this plane is a phantom of the floor, measured on points `PlaneModel.phantomSampleCell`
+    /// apart: at least `PlaneModel.phantomBelowShare` of them below `floor` (by
+    /// `PlaneModel.phantomDepthMargin` or more), and at least `PlaneModel.phantomFloorOverlap` of them
+    /// both below it and right under it. Nothing a camera can see lies under a floor it saw from
+    /// above. ARKit puts a plane there when a repeating texture fools its depth estimate: the first
+    /// class 2 device scan (carpet tiles) had a second "floor" 44 cm below the real one and a "wall"
+    /// 1.6 m deep, both photographs of the same carpet. On the rescan that wall's top edge came up
+    /// to 4 cm below the floor, so the test takes most of the plane, not all of it. A real lower
+    /// level (a step down) lies beside the floor, not under it, and is kept; so is a wall whose
+    /// bottom edge dips below the floor.
     func isPhantom(under floor: FramedPlane) -> Bool {
-        guard let top = worldOutline.map(\.y).max(),
-              top <= floor.center.y - PlaneModel.phantomDepthMargin else { return false }
+        let floorLine = floor.center.y - PlaneModel.phantomDepthMargin
+        // Most planes lie wholly above the floor line: no grid needed.
+        guard let bottom = worldOutline.map(\.y).min(), bottom <= floorLine else { return false }
         let samples = grid(cell: PlaneModel.phantomSampleCell).vertices
         guard !samples.isEmpty else { return false }
-        let under = samples.filter { floor.covers($0) }.count
-        return Float(under) >= PlaneModel.phantomFloorOverlap * Float(samples.count)
+        let below = samples.filter { $0.y <= floorLine }
+        let under = below.filter { floor.covers($0) }.count
+        let total = Float(samples.count)
+        return Float(below.count) >= PlaneModel.phantomBelowShare * total
+            && Float(under) >= PlaneModel.phantomFloorOverlap * total
     }
 
     /// Whether `point`, moved along this plane's normal onto it, lands inside its outline. For a

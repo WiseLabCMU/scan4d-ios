@@ -93,7 +93,8 @@ still tinted has not been found. Caveat: the LiDAR sensor may still help ARKit's
 detection, so a simulated class 2 scan can look better than one from real class 2
 hardware. In the log, the `[MemDiag] EVENT RECORD-START` line carries each capture's
 `class=`; at save, `class 2 plane model:` gives the plane, point, vertex, face, surface,
-object and phantom counts, and one `class 2 plane:` line per plane gives its label,
+object and phantom counts and the stray feature points left out of `mesh.obj`
+(`far_points=`), and one `class 2 plane:` line per plane gives its label,
 orientation, area and height over the floor. Design, the first device scan and
 follow-ups: [design/device-classes.md](design/device-classes.md).
 
