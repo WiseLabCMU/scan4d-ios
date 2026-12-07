@@ -225,6 +225,85 @@ private struct ClusterView: View {
         Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, center(of: $0)) })
     }
 
+    /// The width of the card that is on screen: the screen less the scroll view's and the
+    /// card's padding. The header is laid out to it.
+    private var visibleWidth: CGFloat { UIScreen.main.bounds.width - 60 }
+
+    /// The cluster's link mark and how many maps it joins.
+    private var headerTitle: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "link")
+                .foregroundColor(.green)
+            Text("\(nodes.count) connected \(nodes.count == 1 ? "map" : "maps")")
+                .foregroundColor(.white)
+        }
+        .font(.headline)
+        .fittedLabel()
+    }
+
+    /// What the header offers: the cluster's bulk selection in edit mode, otherwise Render
+    /// together and Color.
+    @ViewBuilder private var headerActions: some View {
+        if isEditing {
+            // Cluster-level Select All / Deselect shortcut
+            Button(action: toggleClusterSelection) {
+                HStack(spacing: 6) {
+                    Image(systemName: allClusterSelected
+                          ? "checkmark.circle.fill" : "circle")
+                    Text(allClusterSelected ? "Deselect Cluster" : "Select Cluster")
+                }
+                .font(.subheadline)
+                .fittedLabel()
+                .foregroundColor(allClusterSelected ? .cyan : .gray)
+            }
+            .buttonStyle(.plain)
+        } else {
+            HStack(spacing: 8) {
+                Image(systemName: "cube.transparent")
+                Text("Render together")
+            }
+            .font(.headline)
+            .fittedLabel()
+            .padding(.horizontal, 18)
+            .padding(.vertical, 11)
+            .foregroundColor(.cyan)
+            .background(Color.cyan.opacity(0.2))
+            .clipShape(Capsule())
+            .contentShape(Capsule())
+            // A plain Button's tap competes with the two-axis ScrollView's pan and is
+            // dropped most of the time; a simultaneous tap gesture is recognized reliably.
+            .simultaneousGesture(TapGesture().onEnded { onRender() })
+            // The gesture above is invisible to assistive tech, so expose this as a button
+            // with an explicit action for VoiceOver / Switch Control without disturbing the
+            // gesture path used for touch.
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Render together")
+            .accessibilityHint("Shows all connected maps in a single combined view")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onRender() }
+
+            // Cluster Color — same gesture treatment, orange like every Color surface.
+            HStack(spacing: 8) {
+                Image(systemName: "paintbrush.fill")
+                Text("Color")
+            }
+            .font(.headline)
+            .fittedLabel()
+            .padding(.horizontal, 18)
+            .padding(.vertical, 11)
+            .foregroundColor(.orange)
+            .background(Color.orange.opacity(0.2))
+            .clipShape(Capsule())
+            .contentShape(Capsule())
+            .simultaneousGesture(TapGesture().onEnded { onColor() })
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Color")
+            .accessibilityHint("Colors every scan in this cluster")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onColor() }
+        }
+    }
+
     /// Whether every location in this cluster is currently selected.
     private var allClusterSelected: Bool {
         let ids = nodes.map { $0.location.persistentModelID }
@@ -233,80 +312,26 @@ private struct ClusterView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                HStack(spacing: 6) {
-                    Image(systemName: "link")
-                        .foregroundColor(.green)
-                    Text("\(nodes.count) connected \(nodes.count == 1 ? "map" : "maps")")
-                        .foregroundColor(.white)
+            // One row where it fits. On a narrow screen the buttons go under the count, so no
+            // label is squeezed into a column of letters; they stay within the visible width
+            // either way, however wide the canvas below is.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    headerTitle
+                    headerActions
+                    Spacer(minLength: 0)
                 }
-                .font(.headline)
-
-                if isEditing {
-                    // Cluster-level Select All / Deselect shortcut
-                    Button(action: toggleClusterSelection) {
-                        HStack(spacing: 6) {
-                            Image(systemName: allClusterSelected
-                                  ? "checkmark.circle.fill" : "circle")
-                            Text(allClusterSelected ? "Deselect Cluster" : "Select Cluster")
-                        }
-                        .font(.subheadline)
-                        .foregroundColor(allClusterSelected ? .cyan : .gray)
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    HStack(spacing: 8) {
-                        Image(systemName: "cube.transparent")
-                        Text("Render together")
-                    }
-                    .font(.headline)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 11)
-                    .foregroundColor(.cyan)
-                    .background(Color.cyan.opacity(0.2))
-                    .clipShape(Capsule())
-                    .contentShape(Capsule())
-                    // A plain Button's tap competes with the two-axis ScrollView's pan and is
-                    // dropped most of the time; a simultaneous tap gesture is recognized reliably.
-                    .simultaneousGesture(TapGesture().onEnded { onRender() })
-                    // The gesture above is invisible to assistive tech, so expose this as a button
-                    // with an explicit action for VoiceOver / Switch Control without disturbing the
-                    // gesture path used for touch.
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Render together")
-                    .accessibilityHint("Shows all connected maps in a single combined view")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { onRender() }
-
-                    // Cluster Color — same gesture treatment, orange like every Color surface.
-                    HStack(spacing: 8) {
-                        Image(systemName: "paintbrush.fill")
-                        Text("Color")
-                    }
-                    .font(.headline)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 11)
-                    .foregroundColor(.orange)
-                    .background(Color.orange.opacity(0.2))
-                    .clipShape(Capsule())
-                    .contentShape(Capsule())
-                    .simultaneousGesture(TapGesture().onEnded { onColor() })
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Color")
-                    .accessibilityHint("Colors every scan in this cluster")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { onColor() }
+                VStack(alignment: .leading, spacing: 10) {
+                    headerTitle
+                    HStack(spacing: 12) { headerActions }
                 }
-
-                Spacer(minLength: 0)
             }
-            // Pin the header to the visible width so the button never scrolls off-screen
-            // when the canvas is wider than the screen.
-            .frame(width: max(canvasSize.width, UIScreen.main.bounds.width - 60), alignment: .leading)
+            .frame(width: visibleWidth, alignment: .leading)
+            .frame(width: max(canvasSize.width, visibleWidth), alignment: .leading)
 
             if let onSync, !isEditing {
                 syncRow(onSync)
-                    .frame(width: max(canvasSize.width, UIScreen.main.bounds.width - 60), alignment: .leading)
+                    .frame(width: max(canvasSize.width, visibleWidth), alignment: .leading)
             }
 
             // Breathing room between the tappable header and the node canvas so taps on the

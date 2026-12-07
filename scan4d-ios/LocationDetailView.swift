@@ -634,7 +634,7 @@ struct LocationDetailView: View {
     // MARK: - Bottom Action Toolbar
     @ViewBuilder
     private func bottomActionToolbar(sortedScans: [CapturedScan]) -> some View {
-        HStack(spacing: 20) {
+        FittedButtonRow(spacing: 20) {
             Button(action: {
                 // Only warn about lost connections when the whole map goes: a partial delete now
                 // re-points its stitches onto a surviving generation instead of severing them.
@@ -644,6 +644,7 @@ struct LocationDetailView: View {
             }, label: {
                 Image(systemName: "trash")
                     .font(.headline)
+                    .frame(minWidth: 44)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(selectedScans.isEmpty ? Color.gray.opacity(0.3) : Color.red.opacity(0.8))
@@ -662,6 +663,8 @@ struct LocationDetailView: View {
             }, label: {
                 Text("Share")
                     .font(.headline)
+                    .fittedLabel()
+                    .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(selectedScans.isEmpty || isBulkExporting ?
@@ -674,6 +677,8 @@ struct LocationDetailView: View {
             Button(action: { requestBulkPostprocess() }, label: {
                 AdaptiveActionLabel(systemImage: "wand.and.stars", title: "Process")
                     .font(.headline)
+                    .fittedLabel()
+                    .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(bulkColorDisabled ? Color.gray.opacity(0.3) : Color.purple.opacity(0.8))
@@ -686,6 +691,8 @@ struct LocationDetailView: View {
             Button(action: { requestBulkColorize() }, label: {
                 AdaptiveActionLabel(systemImage: "paintbrush.fill", title: "Color")
                     .font(.headline)
+                    .fittedLabel()
+                    .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(bulkColorDisabled ? Color.gray.opacity(0.3) : Color.orange.opacity(0.8))

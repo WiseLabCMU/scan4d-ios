@@ -292,7 +292,7 @@ struct ScansListView: View {
             }
 
             // Action buttons: [Trash] [Sync] [Share] [Process] [Color]
-            HStack(spacing: 20) {
+            FittedButtonRow(spacing: 20) {
                 // Delete
                 Button(action: {
                     bulkDeleteLinkedMapCount = linkedOtherMapCount(for: selectedLocations)
@@ -300,6 +300,7 @@ struct ScansListView: View {
                 }) {
                     Image(systemName: "trash")
                         .font(.headline)
+                        .frame(minWidth: 44)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(selectedLocations.isEmpty ? Color.gray.opacity(0.3) : Color.red.opacity(0.8))
@@ -312,6 +313,8 @@ struct ScansListView: View {
                 Button(action: { bulkSync() }) {
                     Text("Sync")
                         .font(.headline)
+                        .fittedLabel()
+                        .padding(.horizontal, 8)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(syncDisabled ? Color.gray.opacity(0.3) : Color.blue)
@@ -324,6 +327,8 @@ struct ScansListView: View {
                 ShareFormatMenu(share: { format in bulkSaveToFiles(format: format) }) {
                     Text("Share")
                         .font(.headline)
+                        .fittedLabel()
+                        .padding(.horizontal, 8)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(selectedLocations.isEmpty || isBulkExporting ?
@@ -337,6 +342,8 @@ struct ScansListView: View {
                 Button(action: { requestBulkPostprocess() }) {
                     AdaptiveActionLabel(systemImage: "wand.and.stars", title: "Process")
                     .font(.headline)
+                    .fittedLabel()
+                    .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(bulkRunDisabled ? Color.gray.opacity(0.3) : Color.purple.opacity(0.8))
@@ -349,6 +356,8 @@ struct ScansListView: View {
                 Button(action: { requestBulkColorize(scans: resolveTargetScans()) }, label: {
                     AdaptiveActionLabel(systemImage: "paintbrush.fill", title: "Color")
                     .font(.headline)
+                    .fittedLabel()
+                    .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(bulkRunDisabled ? Color.gray.opacity(0.3) : Color.orange.opacity(0.8))

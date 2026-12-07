@@ -304,20 +304,44 @@ struct SettingsView: View {
     private func wireframeColorPicker(_ title: LocalizedStringKey, selection: Binding<String>,
                                       _ caption: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .foregroundColor(.white)
-            Picker("", selection: selection) {
-                ForEach(meshColorOptions, id: \.self) { color in
-                    HStack {
-                        Circle()
-                            .fill(color.swiftUIColor)
-                            .frame(width: 12, height: 12)
-                        Text(color)
-                    }.tag(color)
+            // Nine colour names fit side by side on an iPad. On a phone they would be cut to
+            // "Gr…", "Bl…": there the same choice is a menu beside the title. Idiom, not size
+            // class, for the reason AdaptiveActionLabel gives.
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                Text(title)
+                    .foregroundColor(.white)
+                Picker("", selection: selection) {
+                    ForEach(meshColorOptions, id: \.self) { color in
+                        HStack {
+                            Circle()
+                                .fill(color.swiftUIColor)
+                                .frame(width: 12, height: 12)
+                            Text(color)
+                        }.tag(color)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .colorScheme(.dark)
+            } else {
+                HStack {
+                    Text(title)
+                        .foregroundColor(.white)
+                    Spacer()
+                    Circle()
+                        .fill(selection.wrappedValue.swiftUIColor)
+                        .frame(width: 12, height: 12)
+                        .accessibilityHidden(true)
+                    Picker(title, selection: selection) {
+                        ForEach(meshColorOptions, id: \.self) { color in
+                            Text(color).tag(color)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    // The row's own title names it (as on Privacy Filter Time Limit).
+                    .labelsHidden()
+                    .tint(.orange)
                 }
             }
-            .pickerStyle(.segmented)
-            .colorScheme(.dark)
             Text(caption)
                 .font(.caption)
                 .foregroundColor(.gray)
