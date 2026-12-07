@@ -631,7 +631,8 @@ struct ARCoverageView: UIViewRepresentable {
                 // always deferred, so there's no separate knob to stamp).
                 let sl = UserDefaults.standard.bool(forKey: AppConstants.Key.semanticLabeling)
                 let meshClass = (config.sceneReconstruction == .meshWithClassification)
-                let mode = "mode(semanticLabeling=\(sl ? "on" : "off") meshClassifier=\(meshClass ? "on" : "off") liveConsume=deferred)"
+                let mode = "mode(semanticLabeling=\(sl ? "on" : "off") meshClassifier=\(meshClass ? "on" : "off") liveConsume=deferred "
+                    + "class=\(DeviceClass.current.rawValue)\(DeviceClass.isSimulated ? " simulated" : ""))"
                 PerfDiag.log("[MemDiag] EVENT RECORD-START \(context.coordinator.memMarker()) \(mode)")
                 context.coordinator.resetFrameGapBaseline("record start")
                 // Phase-0 diag: mark this run as recorded so stop emits a summary. A no-map run
@@ -1887,7 +1888,8 @@ struct ARCoverageView: UIViewRepresentable {
                     // Skip the coverage-overlay fills — the occlusion punch and the amber
                     // photo tint keep their own materials (recoloring them to the wireframe
                     // color would break the green-quad hole punch).
-                    guard modelEntity.name != "occlusionFill" && modelEntity.name != "photoTint" else { continue }
+                    guard modelEntity.name != "occlusionFill" && modelEntity.name != "photoTint"
+                            && modelEntity.name != "planeLabelEdge" else { continue }
                     modelEntity.removeFromParent()
                     let newModel = ModelEntity(mesh: mesh, materials: [material])
                     entry.model.addChild(newModel)
@@ -2099,23 +2101,116 @@ struct ARCoverageView: UIViewRepresentable {
                         }
                     }
 
-                    if let existing = self.activeMeshEntities[anchorId] {
-                        // Replace the model entity entirely to avoid RealityKit render
-                        // thread race conditions. In-place mesh mutation (model.model?.mesh = ...)
-                        // can crash because the render thread may read the old index buffer
-                        // against the new vertex buffer mid-swap.
-                        existing.model.removeFromParent()
-                        existing.anchor.addChild(containerEntity)
-                        self.activeMeshEntities[anchorId] = (anchor: existing.anchor, model: containerEntity)
-                    } else {
-                        // Create new entity at world origin (vertices are world-space)
-                        let anchorEntity = AnchorEntity(world: .zero)
-                        anchorEntity.addChild(containerEntity)
-                        arView.scene.addAnchor(anchorEntity)
-                        self.activeMeshEntities[anchorId] = (anchor: anchorEntity, model: containerEntity)
-                    }
+                    self.installAnchorEntity(containerEntity, for: anchorId, in: arView)
                 }
             }
+        }
+
+        /// Puts `container` in the scene as the live entity for `anchorId`, replacing the previous
+        /// one. Main thread.
+        private func installAnchorEntity(_ container: Entity, for anchorId: UUID, in arView: ARView) {
+            if let existing = activeMeshEntities[anchorId] {
+                // Replace the model entity entirely to avoid RealityKit render
+                // thread race conditions. In-place mesh mutation (model.model?.mesh = ...)
+                // can crash because the render thread may read the old index buffer
+                // against the new vertex buffer mid-swap.
+                existing.model.removeFromParent()
+                existing.anchor.addChild(container)
+                activeMeshEntities[anchorId] = (anchor: existing.anchor, model: container)
+            } else {
+                // Create new entity at world origin (vertices are world-space)
+                let anchorEntity = AnchorEntity(world: .zero)
+                anchorEntity.addChild(container)
+                arView.scene.addAnchor(anchorEntity)
+                activeMeshEntities[anchorId] = (anchor: anchorEntity, model: container)
+            }
+        }
+
+        /// Class 2 live view: ARKit's planes in place of the LiDAR mesh that class 2 does not have.
+        /// Each plane punches its hole in the coverage tint, as a scanned piece of mesh does on
+        /// class 1 (found = clear), and is drawn as a wireframe in its label's color (the palette
+        /// of the class 1 room outlines); a plane ARKit has not labelled uses the mesh color.
+        /// Shares the mesh wireframes' entity table, throttle and teardown, so every existing reset
+        /// path clears planes too. Delegate queue.
+        private func buildPlaneOverlay(_ plane: ARPlaneAnchor) {
+            guard captureMode == .ar else { return }
+            let anchorId = plane.identifier
+            if let lastTime = lastAnchorWireframeTime[anchorId],
+               Date().timeIntervalSince(lastTime) < wireframeThrottleInterval {
+                return
+            }
+            lastAnchorWireframeTime[anchorId] = Date()
+
+            let triangles = Self.worldTriangles(plane)
+            guard !triangles.faces.isEmpty else { return }
+            let label = PlaneSample.label(plane.classification)
+            let colorStr = activeMeshColor
+
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let edges = MeshParser.buildWireframeDescriptors(vertices: triangles.vertices,
+                                                                 faces: triangles.faces, thickness: 0.001)
+                // Both windings: a floor is seen from above and a ceiling from below, and either
+                // must punch its hole.
+                var fillIndices: [UInt32] = []
+                fillIndices.reserveCapacity(triangles.faces.count * 6)
+                for face in triangles.faces {
+                    fillIndices += [face.0, face.1, face.2, face.0, face.2, face.1]
+                }
+                var fill = MeshDescriptor(name: "plane_fill")
+                fill.positions = MeshBuffers.Positions(triangles.vertices)
+                fill.primitives = .triangles(fillIndices)
+
+                DispatchQueue.main.async {
+                    guard let self, let arView = self.arView, self.isRecording.load(ordering: .relaxed) else { return }
+                    let labelled = label != .none
+                    let container = Self.planeEntity(edges: edges, fill: fill,
+                                                     color: labelled ? label.color : colorStr.toSIMD4Color,
+                                                     keepsColor: labelled)
+                    self.installAnchorEntity(container, for: anchorId, in: arView)
+                }
+            }
+        }
+
+        /// A plane anchor's triangles in world space, with indices checked against the vertex count.
+        private static func worldTriangles(_ plane: ARPlaneAnchor)
+            -> (vertices: [SIMD3<Float>], faces: [(UInt32, UInt32, UInt32)]) {
+            // Read once: ARKit bridges fresh arrays on every geometry access.
+            let geometry = plane.geometry
+            let anchorTransform = plane.transform
+            let vertices: [SIMD3<Float>] = geometry.vertices.map { local in
+                let world = anchorTransform * SIMD4<Float>(local, 1)
+                return SIMD3<Float>(world.x, world.y, world.z)
+            }
+            let indices = geometry.triangleIndices
+            var faces: [(UInt32, UInt32, UInt32)] = []
+            faces.reserveCapacity(indices.count / 3)
+            for first in stride(from: 0, to: indices.count - 2, by: 3) {
+                let corners = [Int(indices[first]), Int(indices[first + 1]), Int(indices[first + 2])]
+                guard corners.allSatisfy({ (0..<vertices.count).contains($0) }) else { continue }
+                faces.append((UInt32(corners[0]), UInt32(corners[1]), UInt32(corners[2])))
+            }
+            return (vertices, faces)
+        }
+
+        /// The live entity for one class 2 plane: wireframe edges in `color` and an occlusion fill.
+        /// `keepsColor` marks the edges so a change of the mesh color leaves a label's color alone.
+        private static func planeEntity(edges: [MeshDescriptor], fill: MeshDescriptor,
+                                        color: SIMD4<Float>, keepsColor: Bool) -> Entity {
+            let material = UnlitMaterial(rgb: color)
+            let container = Entity()
+            for desc in edges {
+                if let res = try? MeshResource.generate(from: [desc]) {
+                    let model = ModelEntity(mesh: res, materials: [material])
+                    if keepsColor { model.name = "planeLabelEdge" }
+                    container.addChild(model)
+                }
+            }
+            if let fillRes = try? MeshResource.generate(from: [fill]) {
+                let occlusion = ModelEntity(mesh: fillRes, materials: [OcclusionMaterial()])
+                occlusion.name = "occlusionFill"
+                container.addChild(occlusion)
+            }
+            return container
         }
 
         /// Phase-0 diag (delegate queue): reset per-run settle state at the start of a new run
@@ -3398,6 +3493,8 @@ struct ARCoverageView: UIViewRepresentable {
                     anchorFaceCounts[mesh.identifier] = mesh.geometry.faces.count
                     buildWireframeForAnchor(mesh)
                     locDiagSampleAnchorForICP(mesh) // 0.2 ICP feed (AR + VR; no-op unless perfDiag)
+                } else if let plane = anchor as? ARPlaneAnchor, !DeviceClass.current.hasLiDAR {
+                    buildPlaneOverlay(plane) // class 2: planes are the live geometry
                 }
             }
             updateStats(in: session)
@@ -3438,6 +3535,8 @@ struct ARCoverageView: UIViewRepresentable {
                     anchorFaceCounts[mesh.identifier] = mesh.geometry.faces.count
                     buildWireframeForAnchor(mesh)
                     locDiagSampleAnchorForICP(mesh) // 0.2 ICP feed (AR + VR; no-op unless perfDiag)
+                } else if let plane = anchor as? ARPlaneAnchor, !DeviceClass.current.hasLiDAR {
+                    buildPlaneOverlay(plane) // class 2: planes are the live geometry
                 }
             }
             updateStats(in: session)
@@ -3449,8 +3548,10 @@ struct ARCoverageView: UIViewRepresentable {
 
             guard isRecording.load(ordering: .relaxed) else { return }
             for anchor in anchors {
-                if let mesh = anchor as? ARMeshAnchor {
-                    let id = mesh.identifier
+                // Mesh anchors (class 1) and plane anchors (class 2's live planes, which ARKit
+                // removes when it merges two) share the entity table.
+                if anchor is ARMeshAnchor || anchor is ARPlaneAnchor {
+                    let id = anchor.identifier
                     anchorUpdateCounts.removeValue(forKey: id)
                     anchorVertexCounts.removeValue(forKey: id)
                     anchorFaceCounts.removeValue(forKey: id)
