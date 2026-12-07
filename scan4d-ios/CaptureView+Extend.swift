@@ -75,16 +75,16 @@ extension CaptureView {
             self.extendPhaseText = "Stay still — starting new session..."
             self.scanStore.capturePhase = .saving
 
-            // Create new location for the adjacent space
-            let sourceName = savedScan.location?.name ?? "Unknown"
-            let newLocation = ScanLocation(name: "Adjacent to \(sourceName)", scanCase: .linkAdjacent)
+            // Create new location for the adjacent space, numbered within its map ("Lab 2").
+            let newName = AdjacentSpaceName.name(forSpaceAdjacentTo: savedScan.location, in: self.modelContext)
+            let newLocation = ScanLocation(name: newName, scanCase: .linkAdjacent)
             self.modelContext.insert(newLocation)
             do {
                 try self.modelContext.save()
             } catch {
                 print("[CaptureView] Failed to save new location: \(error)")
                 // Clean up the just-inserted location so a failed save can't leave a phantom
-                // "Adjacent to …" location that autosave later persists. The stabilization task's
+                // adjacent location that autosave later persists. The stabilization task's
                 // cleanup defer isn't reached on this early return, so do it here. (delete() alone —
                 // NOT rollback(), which would also discard mapA's just-saved scan.)
                 self.modelContext.delete(newLocation)

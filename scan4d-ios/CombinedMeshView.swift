@@ -66,6 +66,9 @@ private struct StitchRoomRow: Identifiable {
 
 struct CombinedMeshScreen: View {
     let request: ComponentRenderRequest
+    /// Open a space (by location id) from the render: the presenter closes the render and shows
+    /// that space. nil where there is nowhere to go, and then nothing here is selectable.
+    var onOpenSpace: ((UUID) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -98,6 +101,10 @@ struct CombinedMeshScreen: View {
     /// single source of truth for the view while open; committed back to the links on Save.
     @State private var manualDrafts: [UUID: ManualNudge] = [:]
     @State private var editingLinkId: UUID?
+    /// The space (location id) picked by a tap on its floating name, its mesh, or its row in the
+    /// Maps list. The other spaces dim, its row lights up, and an Open button for it shows above
+    /// the list: the render is where a place is recognised by its shape, so it has to lead there.
+    @State private var selectedSpaceId: UUID?
     /// Global "always autocorrect" default (implicitly all joins, unless a per-join override wins).
     // Default MUST match `StitchPrefs.alwaysAutocorrect` (on) — see the reasoning there. If these
     // disagree the toggle shows one state while render/export honour the other.
@@ -154,6 +161,9 @@ struct CombinedMeshScreen: View {
         let presentItems = present(all)
         let missingCount = all.count - presentItems.count
         let rooms = roomRows(from: placement, items: all)
+        let scanBySpace = Dictionary(placement.scans.map { ($0.locationId, $0.scanId) }, uniquingKeysWith: { first, _ in first })
+        let spaceByScan = Dictionary(placement.scans.map { ($0.scanId, $0.locationId) }, uniquingKeysWith: { first, _ in first })
+        let selectedRoom = rooms.first { $0.id == selectedSpaceId }
 
         NavigationStack {
             ZStack {
@@ -178,6 +188,10 @@ struct CombinedMeshScreen: View {
                         heightKeyRange: $heightKeyRange,
                         proxyAvailability: $proxyAvailability,
                         meshSourceMode: meshSourceMode,
+                        selectedScanId: selectedSpaceId.flatMap { scanBySpace[$0] },
+                        onSpaceTap: onOpenSpace == nil ? nil : { scanId in
+                            select(scanId.flatMap { spaceByScan[$0] })
+                        },
                         onLoaded: { isLoading = false }
                     )
                     .ignoresSafeArea(edges: .bottom)
@@ -202,23 +216,31 @@ struct CombinedMeshScreen: View {
                 // Room legend + per-map correction status (Step 2c). Stays visible while adjusting
                 // (top-right; the adjuster is bottom) — the edited map's row is highlighted, and any
                 // row's adjust button switches the target. Tap a map to adjust its join.
-                if hasStitches && rooms.count > 1 && showLegend {
-                    StitchLegendPanel(
-                        rooms: rooms,
-                        editingLinkId: editingLinkId,
-                        alwaysAutocorrect: $alwaysAutocorrect,
-                        anyAutoOfferable: rooms.contains { $0.autoAvailable && !$0.isAuto },
-                        anyCorrected: rooms.contains { $0.isCorrected },
-                        onToggleAuto: { row in if let lid = row.parentLinkId { toggleAuto(lid) } },
-                        onAutocorrectAll: autocorrectAll,
-                        onClearAll: clearAll,
-                        onAdjust: { row in if let lid = row.parentLinkId { editingLinkId = lid } }
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, 8)
-                    .padding(.trailing, 12)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                VStack(alignment: .trailing, spacing: 8) {
+                    // The selected space and its Open button, above the list it is picked from.
+                    if let selectedRoom, let onOpenSpace {
+                        openBar(selectedRoom) { onOpenSpace(selectedRoom.id) }
+                    }
+                    if hasStitches && rooms.count > 1 && showLegend {
+                        StitchLegendPanel(
+                            rooms: rooms,
+                            selectedSpaceId: selectedSpaceId,
+                            onSelect: onOpenSpace == nil ? nil : { row in select(row.id) },
+                            editingLinkId: editingLinkId,
+                            alwaysAutocorrect: $alwaysAutocorrect,
+                            anyAutoOfferable: rooms.contains { $0.autoAvailable && !$0.isAuto },
+                            anyCorrected: rooms.contains { $0.isCorrected },
+                            onToggleAuto: { row in if let lid = row.parentLinkId { toggleAuto(lid) } },
+                            onAutocorrectAll: autocorrectAll,
+                            onClearAll: clearAll,
+                            onAdjust: { row in if let lid = row.parentLinkId { editingLinkId = lid } }
+                        )
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.top, 8)
+                .padding(.trailing, 12)
 
                 // Manual rotate/translate adjuster for the selected map's join. Live-persists (slider
                 // release / Auto / Reset all write through), so switching maps or dismissing is safe.
@@ -399,42 +421,6 @@ struct CombinedMeshScreen: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private func toolbarContent(present: [CombinedMeshItem]) -> some ToolbarContent {
-        ToolbarItem(placement: .navigationBarLeading) {
-            Button("Done") { dismiss() }
-        }
-        ToolbarItem(placement: .navigationBarTrailing) {
-            HStack(spacing: 12) {
-                if hasStitches {
-                    Button { showLegend.toggle() } label: {
-                        Image(systemName: showLegend ? "list.bullet.rectangle.fill" : "list.bullet.rectangle")
-                    }
-                }
-                // Only with room labels to show: without them its third stop hides every mesh.
-                if !detectedClasses.isEmpty {
-                    Button { semanticViewMode = semanticViewMode.next } label: {
-                        Image(systemName: semanticViewMode.iconName)
-                    }
-                    .disabled(present.isEmpty)
-                }
-
-                Button { colorByMap.toggle() } label: {
-                    Image(systemName: colorByMap ? "paintpalette.fill" : "paintpalette")
-                }
-                .disabled(present.isEmpty)
-
-                if proxyAvailability?.any == true {
-                    Button { meshSourceMode = meshSourceMode.next } label: {
-                        Image(systemName: meshSourceMode.iconName)
-                            .foregroundColor(meshSourceMode == .full ? .gray : .yellow)
-                    }
-                    .accessibilityLabel(meshSourceMode.accessibilityLabel)
-                }
-            }
-        }
-    }
-
     // MARK: Adjuster plumbing
 
     private func seedDrafts() {
@@ -516,11 +502,98 @@ struct CombinedMeshScreen: View {
         persist()
     }
 }
+// MARK: - Toolbar and space selection
+
+// In an extension to keep the screen's own body within the lint type-length limit.
+extension CombinedMeshScreen {
+    /// The selected space: its colour, its name, and Open. It sits above the Maps list and is as
+    /// wide, not in the navigation bar, where a phone leaves the title too little room for a name
+    /// and a word between Done and the view buttons.
+    private func openBar(_ room: StitchRoomRow, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Circle().fill(room.tint).frame(width: 12, height: 12)
+                    .overlay(Circle().stroke(Color.white.opacity(0.5), lineWidth: 0.5))
+                Text(room.name)
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 4)
+                HStack(spacing: 4) {
+                    Text("Open").fontWeight(.semibold)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                }
+                .foregroundColor(.cyan)
+                .fixedSize()
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(width: StitchLegendPanel.width)
+            .background(.ultraThinMaterial)
+            .background(Color.cyan.opacity(0.25))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.cyan.opacity(0.6), lineWidth: 1))
+            .shadow(radius: 8)
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open \(room.name)")
+    }
+
+    /// A tap on a space selects it; a second tap on the same one, or a tap on nothing, lets go.
+    private func select(_ spaceId: UUID?) {
+        selectedSpaceId = (spaceId == selectedSpaceId) ? nil : spaceId
+    }
+
+    @ToolbarContentBuilder
+    private func toolbarContent(present: [CombinedMeshItem]) -> some ToolbarContent {
+        ToolbarItem(placement: .navigationBarLeading) {
+            Button("Done") { dismiss() }
+        }
+        ToolbarItem(placement: .navigationBarTrailing) {
+            HStack(spacing: 12) {
+                if hasStitches {
+                    Button { showLegend.toggle() } label: {
+                        Image(systemName: showLegend ? "list.bullet.rectangle.fill" : "list.bullet.rectangle")
+                    }
+                }
+                // Only with room labels to show: without them its third stop hides every mesh.
+                if !detectedClasses.isEmpty {
+                    Button { semanticViewMode = semanticViewMode.next } label: {
+                        Image(systemName: semanticViewMode.iconName)
+                    }
+                    .disabled(present.isEmpty)
+                }
+
+                Button { colorByMap.toggle() } label: {
+                    Image(systemName: colorByMap ? "paintpalette.fill" : "paintpalette")
+                }
+                .disabled(present.isEmpty)
+
+                if proxyAvailability?.any == true {
+                    Button { meshSourceMode = meshSourceMode.next } label: {
+                        Image(systemName: meshSourceMode.iconName)
+                            .foregroundColor(meshSourceMode == .full ? .gray : .yellow)
+                    }
+                    .accessibilityLabel(meshSourceMode.accessibilityLabel)
+                }
+            }
+        }
+    }
+}
+
 
 // MARK: - Legend / status panel
 
 private struct StitchLegendPanel: View {
+    /// The panel's width; the Open bar above it is as wide.
+    static let width: CGFloat = 260
+
     let rooms: [StitchRoomRow]
+    /// The space picked in the render (see `CombinedMeshScreen.selectedSpaceId`).
+    var selectedSpaceId: UUID?
+    /// A tap on a row's colour and name picks that space. nil: rows are not selectable.
+    var onSelect: ((StitchRoomRow) -> Void)?
     let editingLinkId: UUID?
     @Binding var alwaysAutocorrect: Bool
     let anyAutoOfferable: Bool
@@ -542,14 +615,22 @@ private struct StitchLegendPanel: View {
 
             Divider().overlay(Color.white.opacity(0.15))
 
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(rooms) { room in
-                        row(room)
-                        if room.id != rooms.last?.id {
-                            Divider().overlay(Color.white.opacity(0.08))
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(rooms) { room in
+                            row(room)
+                                .id(room.id)
+                            if room.id != rooms.last?.id {
+                                Divider().overlay(Color.white.opacity(0.08))
+                            }
                         }
                     }
+                }
+                // A space picked in the render shows in the list too, wherever the list was.
+                .onChange(of: selectedSpaceId) { _, picked in
+                    guard let picked else { return }
+                    withAnimation { proxy.scrollTo(picked) }
                 }
             }
             .frame(maxHeight: 240)
@@ -557,14 +638,15 @@ private struct StitchLegendPanel: View {
             Divider().overlay(Color.white.opacity(0.15))
             footer
         }
-        .frame(width: 260)
+        .frame(width: Self.width)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.12), lineWidth: 1))
         .shadow(radius: 8)
     }
 
-    private func row(_ room: StitchRoomRow) -> some View {
+    /// A row's colour, name and status: what a tap on the row means the space by.
+    private func identity(_ room: StitchRoomRow) -> some View {
         HStack(spacing: 8) {
             Circle().fill(room.tint).frame(width: 12, height: 12)
                 .overlay(Circle().stroke(Color.white.opacity(0.5), lineWidth: 0.5))
@@ -573,6 +655,19 @@ private struct StitchLegendPanel: View {
                 statusLine(room)
             }
             Spacer(minLength: 2)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func row(_ room: StitchRoomRow) -> some View {
+        HStack(spacing: 8) {
+            if let onSelect {
+                Button { onSelect(room) } label: { identity(room) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Selects this space in the render")
+            } else {
+                identity(room)
+            }
             if room.autoAvailable {
                 Button { onToggleAuto(room) } label: {
                     Text("Auto")
@@ -597,7 +692,8 @@ private struct StitchLegendPanel: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(room.parentLinkId != nil && room.parentLinkId == editingLinkId
-                    ? Color.cyan.opacity(0.18) : Color.clear)
+                    ? Color.cyan.opacity(0.18)
+                    : (room.id == selectedSpaceId ? Color.white.opacity(0.14) : Color.clear))
     }
 
     @ViewBuilder private func statusLine(_ room: StitchRoomRow) -> some View {
@@ -763,6 +859,11 @@ struct CombinedMeshView: UIViewRepresentable {
     /// Set by the load once it knows how many maps have a usable ghost proxy.
     @Binding var proxyAvailability: ProxyAvailability?
     let meshSourceMode: MeshSourceMode
+    /// The picked space's scan: every other map dims so the picked one stands out.
+    var selectedScanId: UUID?
+    /// A tap on a map (its floating name, or its mesh where no label box took the tap), by scan
+    /// id; nil for a tap on nothing. nil closure: maps are not selectable.
+    var onSpaceTap: ((UUID?) -> Void)?
     var onLoaded: () -> Void = {}
 
     func makeUIView(context: Context) -> SCNView {
@@ -840,6 +941,8 @@ struct CombinedMeshView: UIViewRepresentable {
             tapped.wrappedValue = (hit?.category == tapped.wrappedValue?.category) ? nil : hit
         }
         context.coordinator.applyLabelFilter(hiddenLabels)
+        context.coordinator.onSpaceTap = onSpaceTap
+        context.coordinator.applySelection(selectedScanId)
         // Live manual adjuster: move pieces + stitch markers to the recomputed transforms without
         // reloading meshes. No-ops until the async load has populated the nodes.
         context.coordinator.applyTransforms(from: items)
@@ -895,6 +998,12 @@ struct CombinedMeshView: UIViewRepresentable {
         var semanticTapEnabled = false
         /// Where a resolved tap goes. Re-set from `updateUIView` on every pass.
         var onSemanticTap: ((TappedSemanticLabel?) -> Void)?
+        /// Where a tap on a map goes (scan id; nil = a tap on nothing). nil: maps are not selectable.
+        var onSpaceTap: ((UUID?) -> Void)?
+        /// The selection last pushed onto the nodes, with whether any has been: `updateUIView`
+        /// runs on every slider frame of a live nudge, and the load can finish after a selection.
+        private var appliedSelection: UUID?
+        private var hasAppliedSelection = false
         // Two geometries per mesh, swapped on toggle (no runtime shader): the real per-vertex
         // colors, and a flat per-map color. The flat one omits the `.color` source so the map hue
         // isn't multiplied into the vertex/normal colors, but keeps `.normal` so it's still lit.
@@ -1214,16 +1323,60 @@ struct CombinedMeshView: UIViewRepresentable {
         /// Single-tap handler for tap-to-identify, resolved by the same helper the single-scan
         /// preview uses. No subtree restriction: every map in this render is on screen at once, so
         /// there is no switched-off generation for a tap to reach into.
+        ///
+        /// The same tap also picks a map, in this order: a map's floating name always means that
+        /// map; then a label box, while boxes are drawn, is identified as before; anything else is
+        /// the map whose mesh is under the finger, or nothing.
         @objc func handleSemanticTap(_ gesture: UITapGestureRecognizer) {
-            guard semanticTapEnabled, gesture.state == .ended,
-                  let view = gesture.view as? SCNView else { return }
-            let hit = MeshPreviewView.resolveSemanticTap(
-                in: view,
-                at: gesture.location(in: view),
-                hiddenLabels: appliedHiddenLabels,
-                confidence: semanticConfidence
-            )
-            onSemanticTap?(hit)
+            guard gesture.state == .ended, let view = gesture.view as? SCNView else { return }
+            let point = gesture.location(in: view)
+            let hits = onSpaceTap == nil ? [] : view.hitTest(point, options: [
+                .searchMode: SCNHitTestSearchMode.all.rawValue,
+                .ignoreHiddenNodes: true,
+                .backFaceCulling: false
+            ])
+            if let scan = Self.owner(of: hits, among: labelNodes) {
+                onSpaceTap?(scan)
+                return
+            }
+            if semanticTapEnabled {
+                let hit = MeshPreviewView.resolveSemanticTap(
+                    in: view,
+                    at: point,
+                    hiddenLabels: appliedHiddenLabels,
+                    confidence: semanticConfidence
+                )
+                onSemanticTap?(hit)
+                if hit != nil { return }
+            }
+            onSpaceTap?(Self.owner(of: hits, among: meshNodes))
+        }
+
+        /// The map whose node (a floating name, or a mesh) the nearest of `hits` belongs to.
+        private static func owner(of hits: [SCNHitTestResult], among nodes: [UUID: SCNNode]) -> UUID? {
+            let scanByNode = Dictionary(nodes.map { (ObjectIdentifier($0.value), $0.key) },
+                                        uniquingKeysWith: { first, _ in first })
+            for hit in hits {
+                var current: SCNNode? = hit.node
+                while let node = current {
+                    if let scan = scanByNode[ObjectIdentifier(node)] { return scan }
+                    current = node.parent
+                }
+            }
+            return nil
+        }
+
+        /// Dim every map but the picked one (meshes and their label boxes); nil restores all.
+        func applySelection(_ selected: UUID?) {
+            guard !meshNodes.isEmpty, !hasAppliedSelection || selected != appliedSelection else { return }
+            hasAppliedSelection = true
+            appliedSelection = selected
+            for (id, node) in meshNodes {
+                let opacity: CGFloat = (selected == nil || id == selected) ? 1 : 0.18
+                node.opacity = opacity
+                for wrapper in (outlineWrappers[id] ?? []) + (fillWrappers[id] ?? []) { wrapper.opacity = opacity }
+                labelNodes[id]?.opacity = (selected == nil || id == selected) ? 1 : 0.45
+            }
         }
 
         /// Live manual adjuster: move each piece (mesh + its outline/fill wrappers) to a recomputed
@@ -1459,15 +1612,6 @@ extension CombinedMeshItem {
                          scanDirectoryURL: scanDirectoryURL, transform: t, tint: tint)
     }
 
-    /// A small palette of high-contrast hues to assign per map.
-    static let palette: [UIColor] = [
-        UIColor(red: 0.40, green: 0.78, blue: 1.00, alpha: 1.0), // cyan
-        UIColor(red: 1.00, green: 0.62, blue: 0.40, alpha: 1.0), // orange
-        UIColor(red: 0.62, green: 1.00, blue: 0.55, alpha: 1.0), // green
-        UIColor(red: 1.00, green: 0.55, blue: 0.85, alpha: 1.0), // pink
-        UIColor(red: 0.85, green: 0.78, blue: 0.45, alpha: 1.0), // gold
-        UIColor(red: 0.70, green: 0.60, blue: 1.00, alpha: 1.0) // violet
-    ]
 }
 
 #Preview {

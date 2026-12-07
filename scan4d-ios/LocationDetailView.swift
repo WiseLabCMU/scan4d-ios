@@ -152,22 +152,13 @@ struct LocationDetailView: View {
                         }
 
                         if !isEditing && !location.scans.isEmpty {
-                            // Linked badge. Read straight off the object graph in body — it's a
+                            // The spaces this one is linked to, each a way next door. Whether to
+                            // show the row is read straight off the object graph in body — it's a
                             // cheap in-memory walk of `location.scans` relationships (no disk I/O),
                             // and accessing those relationships here registers them as observation
-                            // dependencies, so the badge stays correct when a link is added/removed.
+                            // dependencies, so the row stays correct when a link is added/removed.
                             if StitchLinkStore.hasLinks(in: location) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "link.circle.fill")
-                                        .foregroundColor(.green)
-                                    Text("Connected to adjacent space")
-                                        .font(.caption)
-                                        .foregroundColor(.green)
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.green.opacity(0.1))
-                                .cornerRadius(8)
+                                ConnectedSpacesRow(location: location)
                             }
 
                             // Extend / Rescan Latest Scan

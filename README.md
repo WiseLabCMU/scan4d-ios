@@ -38,7 +38,7 @@ Each feature links to its entry in [REQUIREMENTS.md](REQUIREMENTS.md), which has
 ### Rescan and link
 
 - **Rescan and Link Adjacent:** Each location's scans are either Rescans (the same area later) or Link Adjacent scans (the neighboring area). Both line up with the previous scan through a ghost overlay, and Pin & Extend links the next room mid-scan. ([REQ-003](REQUIREMENTS.md#req-003-scan4d-rescan--link-adjacent--temporal--spatial-capture))
-- **Linked-scan graph:** The Scans tab shows linked scans as a node graph and can display them together as one combined mesh. Each link is saved in `stitching.json` and travels with every export. ([REQ-012](REQUIREMENTS.md#req-012-map-stitching-and-coverage))
+- **Linked-scan graph and floor map:** The Scans tab shows linked spaces as a node graph or as a floor map of each level, and can display them together as one combined mesh; a tap on a room opens its space, and each space lists the spaces connected to it ([REQ-042](REQUIREMENTS.md#req-042-finding-a-space-in-a-stitched-map)). Each link is saved in `stitching.json` and travels with every export. ([REQ-012](REQUIREMENTS.md#req-012-map-stitching-and-coverage))
 
 ### Process
 
