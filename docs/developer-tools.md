@@ -69,7 +69,8 @@ the `scan4d-diagnostics-*.txt` files this project's field loop runs on. Two hard
 both iOS-imposed: **current launch only** (`OSLogStore` on iOS reads the running
 process; for an earlier run, use a sysdiagnose), and **`.info` lines are memory-only**
 (anything that must survive to an export is logged `.notice`). The header stamps entry
-count, device + iOS version, whether Performance Diagnostics was ON, and — since
+count, device + iOS version, the **device class** captures run as (and the hardware's,
+when Capture As simulates class 2), whether Performance Diagnostics was ON, and — since
 47cbbc5 — the **build configuration**, so timings are never mis-attributed again.
 
 Field workflow: scan → Settings → Export Diagnostics Log → share sheet, no computer
@@ -85,10 +86,15 @@ ARKit plane detection runs while recording, and the scan saves the plane model
 `roomplan.json` with `source: "arkit_planes"`). The capture screen shows a small "Depth
 estimate only" label. To compare collection quality, scan the room once per class; each
 scan records its class in `scan4d_metadata.json` (`device_class`, `hardware_class`,
-`device_class_simulated`). The picker is locked while a capture is active. Caveat: the
-LiDAR sensor may still help ARKit's plane detection, so a simulated class 2 scan can look
-better than one from real class 2 hardware. The `[perf]` log line `class 2 plane model:`
-gives the plane, point, vertex, face, surface and object counts at save. Design and
+`device_class_simulated`). The picker is locked while a capture is active. While
+recording, each plane ARKit finds clears the coverage tint, as the mesh does on class 1,
+and is outlined in its label's color (unlabelled planes in the mesh color), so a wall
+still tinted has not been found. Caveat: the LiDAR sensor may still help ARKit's plane
+detection, so a simulated class 2 scan can look better than one from real class 2
+hardware. In the log, the `[MemDiag] EVENT RECORD-START` line carries each capture's
+`class=`; at save, `class 2 plane model:` gives the plane, point, vertex, face, surface,
+object and phantom counts, and one `class 2 plane:` line per plane gives its label,
+orientation, area and height over the floor. Design, the first device scan and
 follow-ups: [design/device-classes.md](design/device-classes.md).
 
 ### Simulation toggles

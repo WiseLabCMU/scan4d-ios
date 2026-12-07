@@ -388,8 +388,9 @@ A class 2 capture has no RoomPlan, so `PlaneModel.swift` writes ARKit's classifi
 | wall, door, window (vertical) | surface `wall`, `door`, `window`; `depth` 0 |
 | floor (horizontal) | surface `floor` |
 | ceiling (horizontal) | surface `unknown`, normal pointing down; the label survives in `face_classes.bin` |
-| table, seat (horizontal) | object `table`, `chair`: a box from the lowest floor plane up to the plane, or a 5 cm slab when there is no floor below |
+| table, seat (horizontal) | object `table`, `chair`: a box from the main floor (the largest floor plane) up to the plane, or a 5 cm slab when there is no floor below |
 | unclassified, or a label contradicting the plane's orientation | not written |
+| any plane lying wholly below the main floor and mostly under it | left out of `roomplan.json`, `mesh.obj` and `face_classes.bin`: a phantom from a repeating floor texture (nothing can be seen under a floor the camera saw from above) |
 
 The file name and the `seat` → `chair` / `ceiling` → `unknown` mappings carry RoomPlan's vocabulary for compatibility; a more accurate naming is tracked in [issue #148](https://github.com/WiseLabCMU/scan4d-ios/issues/148).
 
