@@ -68,7 +68,10 @@ struct UserGuideView: View {
                         text: "A space made by Connect Adjacent is named after its map with a number " +
                               "(Lab 2, Lab 3); rename it whenever you like. To find one later, the button " +
                               "at the top left of the Scans tab steps through three views: tiles, linked " +
-                              "tiles, and a floor map. The floor map draws every linked space where it " +
+                              "tiles, and a floor map. In the tile view, the sort button beside it orders " +
+                              "spaces by date or name (pick the one in use again to reverse it), and " +
+                              "Group Connected Maps folds each set of linked spaces into one tile; tap it " +
+                              "to open it. The floor map draws every linked space where it " +
                               "is, one plan per level, each space in its own colour; an arrow marks the " +
                               "way to another level. Tap a room to open it, pinch to zoom. " +
                               "Render together shows the same spaces in 3D in the same colours: tap a " +

@@ -55,6 +55,7 @@ TIME-SERIES SCANNING
 • Rescan Space and Link Adjacent Space show a ghost of previous captures, aligned live against detected planes, with relocalization checks and manual alignment
 • Multi-level spaces: steps, landings, and ramps are recovered from the scan's own mesh
 • Bad-scan warning right after save, so a failed capture can be redone on the spot
+• Sort spaces by date or name, and fold each set of linked spaces into one tile
 • Linked spaces as a graph, as a floor map of each level, or as one combined 3D mesh; tap a room to open its space
 
 BULK OPERATIONS
@@ -98,6 +99,7 @@ Requires a LiDAR-equipped iPhone or iPad Pro. Meta Ray-Ban Smart Glasses support
 • Focus splats: when the server makes a Gaussian splat of a focus scan, its card offers it; tap Download, then tap the card to orbit the splat in its box, see it in place in the room's 3D preview, or lay it over the space itself in AR, dated, to compare then and now
 • Floor map: the Scans tab draws linked spaces where they are, one plan per level and one colour per space; tap a room to open it, and step from a space to the ones next to it
 • Adjacent spaces are named after their map with a number (Lab 2, Lab 3) in place of "Adjacent to ..."
+• Scans tab order: sort spaces by date or name, and fold each set of linked spaces into one tile that opens in place
 • Room labels: with the mesh hidden, walls, floors and ceilings are filled on their room side only, so from outside you look through them to the furniture inside; their outlines stay
 • Space analyzer: sweep progress in real degrees with honest partial results on timeout
 • Faster, safer exports: memory-bounded blur pipeline and double-tap guards on process, share, and delete
