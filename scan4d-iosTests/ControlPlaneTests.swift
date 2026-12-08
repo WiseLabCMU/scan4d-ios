@@ -212,10 +212,13 @@ final class ControlPlaneTests: XCTestCase {
     /// A bundle goes to the scan's bundle endpoint with its version; Wi-Fi only keeps it off
     /// cellular and Low Data networks.
     func testBundleRequestCarriesItsVersionAndTheWiFiRule() throws {
-        let client = ControlPlaneClient(baseURL: try XCTUnwrap(ControlPlaneClient.baseURL(fromHost: "192.168.1.40:8000")))
+        // The server is given with its scheme. What a host typed without one becomes is the
+        // scheme tests' subject above, and depends on the probe result kept in UserDefaults.
+        let server = try XCTUnwrap(ControlPlaneClient.baseURL(fromHost: "https://192.168.1.40:8000"))
+        let client = ControlPlaneClient(baseURL: server)
         let scan = UUID()
         let request = client.bundleRequest(scanId: scan, fingerprint: "9f2c41d0", wifiOnly: true)
-        XCTAssertEqual(request.url?.absoluteString, "http://192.168.1.40:8000/v1/scans/\(scan.uuidString)/bundle")
+        XCTAssertEqual(request.url?.absoluteString, "https://192.168.1.40:8000/v1/scans/\(scan.uuidString)/bundle")
         XCTAssertEqual(request.httpMethod, "PUT")
         XCTAssertEqual(request.value(forHTTPHeaderField: "X-Scan4D-Bundle-Fingerprint"), "9f2c41d0")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/zip")
@@ -304,12 +307,16 @@ final class ControlPlaneTests: XCTestCase {
     }
 
     /// The certificate override is scoped to hosts the control plane named.
+    ///
+    /// The list of named hosts is one for the whole process, and every `ControlPlaneClient` a
+    /// test makes adds its host. The hosts here are this test's own, so it holds whichever
+    /// tests ran before it.
     func testTrustIsOnlyForNamedHosts() {
-        ControlPlaneSession.allow(host: "Uploads.Example.COM")
-        XCTAssertTrue(ControlPlaneSession.isAllowed(host: "uploads.example.com"))
-        XCTAssertFalse(ControlPlaneSession.isAllowed(host: "example.com"))
-        _ = ControlPlaneClient(baseURL: URL(string: "https://scan4d.example.com:8443")!)
-        XCTAssertTrue(ControlPlaneSession.isAllowed(host: "scan4d.example.com"))
+        ControlPlaneSession.allow(host: "Uploads.Trust-Test.Example.COM")
+        XCTAssertTrue(ControlPlaneSession.isAllowed(host: "uploads.trust-test.example.com"))
+        XCTAssertFalse(ControlPlaneSession.isAllowed(host: "trust-test.example.com"))
+        _ = ControlPlaneClient(baseURL: URL(string: "https://scan4d.trust-test.example.com:8443")!)
+        XCTAssertTrue(ControlPlaneSession.isAllowed(host: "scan4d.trust-test.example.com"))
     }
 
     // MARK: - Stitch math, against scan4d-server's reference vectors (api/tests/stitch.vectors.json)
