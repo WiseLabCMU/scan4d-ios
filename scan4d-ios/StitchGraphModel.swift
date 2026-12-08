@@ -73,6 +73,12 @@ struct StitchGraph {
     }
 
     var isEmpty: Bool { nodes.isEmpty }
+
+    /// Each space's hue (a `SpaceTint` palette index), assigned per map so linked spaces differ.
+    /// Every screen that colours a space reads it from here, so one room keeps one colour.
+    var tintIndex: [UUID: Int] = [:]
+
+    func tint(of locationId: UUID) -> Int { tintIndex[locationId] ?? 0 }
 }
 
 // MARK: - Builder
@@ -145,7 +151,12 @@ enum StitchGraphBuilder {
         var nodeList = sortedIds.compactMap { nodes[$0] }
         layout(nodes: &nodeList, edges: edges, components: components)
 
-        return StitchGraph(nodes: nodeList, edges: edges, components: components)
+        var graph = StitchGraph(nodes: nodeList, edges: edges, components: components)
+        for component in components {
+            let links = graph.edges(in: component).map { ($0.from, $0.to) }
+            graph.tintIndex.merge(SpaceTint.assign(spaces: component, links: links)) { first, _ in first }
+        }
+        return graph
     }
 
     /// PerfDiag per-link log of the Op-2 decision — pure diagnostic, no mutation. Takes the
@@ -609,6 +620,66 @@ enum StitchGraphBuilder {
         var out: [UUID: StitchCorrection] = [:]
         for e in edges { if let c = stitchCorrection(link: e.link) { out[e.link.id] = c } }
         return out
+    }
+
+    // MARK: - Floor plan (the Scans tab's map view)
+
+    /// The top-down plan of one stitched map, placed exactly as Render together places it (the
+    /// same `placeScans`, with the same auto corrections), so a room sits in the plan where it
+    /// sits in 3D.
+    ///
+    /// Each join's auto correction reads two roomplans, here as in the render; they are solved
+    /// one join at a time with a yield between, so a map of dozens of spaces does not hold the
+    /// main thread the way one loop would. The roomplan files for the drawing are read off the
+    /// main thread.
+    @MainActor
+    static func floorPlan(for component: [UUID], in graph: StitchGraph) async -> FloorPlan.Plan {
+        let edges = graph.edges(in: component)
+        var autos: [UUID: StitchCorrection] = [:]
+        if StitchPrefs.alwaysAutocorrect {
+            // Only a join with no stored fine-tune falls back to the auto fix (`effectiveNudge`).
+            for edge in edges where edge.link.manualNudge.isZero {
+                if let correction = stitchCorrection(link: edge.link) { autos[edge.link.id] = correction }
+                await Task.yield()
+            }
+        }
+        let placement = placeScans(in: component, edges: edges, autoCorrections: autos)
+
+        // The scan each space is drawn from is the one the placement chose (its canonical owner).
+        let nodes = graph.nodesById
+        var sources: [(space: UUID, candidates: [URL])] = []
+        for placed in placement.scans {
+            guard let scan = nodes[placed.locationId]?.location.scans.first(where: { $0.id == placed.scanId })
+            else { continue }
+            let directory = scan.scanDirectory
+            sources.append((placed.locationId, [directory.appendingPathComponent("roomplan.json"),
+                                                directory.appendingPathComponent("raw_data")
+                                                    .appendingPathComponent("roomplan.json")]))
+        }
+        let files = sources
+        let roomPlans: [UUID: Data] = await Task.detached(priority: .userInitiated) {
+            var found: [UUID: Data] = [:]
+            for source in files {
+                for url in source.candidates {
+                    if let data = try? Data(contentsOf: url) {
+                        found[source.space] = data
+                        break
+                    }
+                }
+            }
+            return found
+        }.value
+
+        let spaces = placement.scans.map { placed in
+            FloorPlan.Space(id: placed.locationId, transform: placed.transform,
+                            planes: roomPlans[placed.locationId].map(FloorPlan.planes(roomPlanJSON:)) ?? [])
+        }
+        let ends = Dictionary(edges.map { ($0.link.id, ($0.from, $0.to)) }, uniquingKeysWith: { first, _ in first })
+        let joins = placement.stitchPoints.compactMap { point -> FloorPlan.JoinInput? in
+            guard let end = ends[point.id] else { return nil }
+            return FloorPlan.JoinInput(id: point.id, position: point.position, first: end.0, second: end.1)
+        }
+        return FloorPlan.build(spaces: spaces, joins: joins)
     }
 
     // MARK: - Export bake (make the correction authoritative, non-destructively)

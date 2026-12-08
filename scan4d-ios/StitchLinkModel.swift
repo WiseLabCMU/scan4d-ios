@@ -316,6 +316,44 @@ enum StitchLinkStore {
         return index
     }
 
+    /// Every space of the stitched map `location` is in, itself included (so a space with no link
+    /// gives just itself). Walks `linkIndex` (from `incidentLinksByScanId`), the fetch-based link
+    /// set, for the reason given there: an inverse array can miss a direction.
+    static func connectedLocations(to location: ScanLocation, linkIndex: [UUID: [StitchLink]]) -> [ScanLocation] {
+        var found: [ScanLocation] = [location]
+        var seen: Set<UUID> = [location.id]
+        var head = 0
+        while head < found.count {
+            let current = found[head]
+            head += 1
+            for scan in current.scans {
+                for link in linkIndex[scan.id] ?? [] {
+                    for other in [link.endpointAScan?.location, link.endpointBScan?.location] {
+                        if let other, seen.insert(other.id).inserted { found.append(other) }
+                    }
+                }
+            }
+        }
+        return found
+    }
+
+    /// The spaces one link away from `location`, each once, in name order.
+    static func neighbours(of location: ScanLocation, linkIndex: [UUID: [StitchLink]]) -> [ScanLocation] {
+        var found: [ScanLocation] = []
+        var seen: Set<UUID> = [location.id]
+        for scan in location.scans {
+            for link in linkIndex[scan.id] ?? [] {
+                for other in [link.endpointAScan?.location, link.endpointBScan?.location] {
+                    if let other, seen.insert(other.id).inserted { found.append(other) }
+                }
+            }
+        }
+        return found.sorted {
+            let order = $0.name.localizedStandardCompare($1.name)
+            return order != .orderedSame ? order == .orderedAscending : $0.id.uuidString < $1.id.uuidString
+        }
+    }
+
     /// Whether any scan in the location participates in a link.
     ///
     /// Deliberately reads the inverse arrays (`linksAsA`/`linksAsB`) directly rather than routing
@@ -505,7 +543,7 @@ enum StitchLinkStore {
     // MARK: Orphan cleanup
 
     /// Sweep orphaned adjacent-space locations. The mid-session (`pinAndExtend`) and cross-session
-    /// (`confirmAlignment`) extend flows create the "Adjacent to …" `ScanLocation` and persist it
+    /// (`confirmAlignment`) extend flows create the adjacent `ScanLocation` and persist it
     /// BEFORE the new scan records (recording resolves `activeLocationForScan`, so the location must
     /// already exist). Their abort `defer`s only cover the stabilization task; a freeze or crash
     /// during the subsequent record→save leaves the location behind with **zero scans** — and it has

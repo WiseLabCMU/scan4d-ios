@@ -1,9 +1,30 @@
 import SwiftUI
 import SwiftData
 
-enum LibraryViewMode {
+/// The Scans tab's views, in the order its toolbar button steps through them.
+enum LibraryViewMode: String, CaseIterable {
+    /// Every space as a tile, most recently changed first.
     case grid
+    /// Linked spaces as tiles joined by lines.
     case graph
+    /// Linked spaces as floor plans, one per level.
+    case map
+
+    var next: LibraryViewMode {
+        let all = Self.allCases
+        return all[((all.firstIndex(of: self) ?? 0) + 1) % all.count]
+    }
+
+    var symbol: String {
+        switch self {
+        case .grid: return "square.grid.2x2"
+        case .graph: return "point.3.connected.trianglepath.dotted"
+        case .map: return "map"
+        }
+    }
+
+    /// Completes "Switch to ... view".
+    var title: String { rawValue }
 }
 
 /// Controls whether bulk actions target only the latest scan per selected location
@@ -25,8 +46,11 @@ struct ScansListView: View {
     /// when the user taps delete). > 0 means the cascade will silently remove those spatial links.
     @State private var bulkDeleteLinkedMapCount = 0
     @State private var isEditing = false
-    @State private var viewMode: LibraryViewMode = .grid
+    /// Remembered: whoever finds spaces on the map wants the tab to open on it.
+    @AppStorage(AppConstants.Key.scansViewMode) private var viewModeRaw = LibraryViewMode.grid.rawValue
     @State private var renderRequest: ComponentRenderRequest?
+    /// The space picked in the 3D render to open once the render has closed.
+    @State private var spaceToOpen: UUID?
     /// The scan set the mixed-color prompt is deciding about (selection, graph cluster,
     /// or combined-render screen — whichever surface asked).
     @State private var pendingColorScans: [CapturedScan] = []
@@ -54,6 +78,8 @@ struct ScansListView: View {
         GridItem(.adaptive(minimum: 160), spacing: 16)
     ]
 
+    private var viewMode: LibraryViewMode { LibraryViewMode(rawValue: viewModeRaw) ?? .grid }
+
     var body: some View {
         @Bindable var store = scanStore
         NavigationStack(path: $store.navigationPath) {
@@ -78,9 +104,12 @@ struct ScansListView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 60)
                     }
-                } else if viewMode == .graph {
+                } else if viewMode != .grid {
+                    // One view for graph and map, so switching between them keeps the built graph.
                     StitchGraphView(locations: locations, renderRequest: $renderRequest, isEditing: $isEditing, selectedLocations: $selectedLocations, visibleLocationIds: $graphVisibleLocationIds, processingByLocation: bulkProcessingByLocation,
-                                    onColorScans: { requestBulkColorize(scans: $0) })
+                                    onColorScans: { requestBulkColorize(scans: $0) },
+                                    layout: viewMode == .map ? .floorPlan : .tiles,
+                                    onOpenSpace: { scanStore.navigationPath.append($0) })
                 } else {
                     ScrollView {
                         LazyVGrid(columns: columns, spacing: 16) {
@@ -146,13 +175,14 @@ struct ScansListView: View {
                                 .font(.subheadline)
                         }
                     } else if !locations.isEmpty {
+                        // One button for all three views: it shows the view a tap goes to.
                         Button(action: {
-                            withAnimation { viewMode = (viewMode == .grid) ? .graph : .grid }
+                            withAnimation { viewModeRaw = viewMode.next.rawValue }
                         }) {
-                            Image(systemName: viewMode == .grid ? "point.3.connected.trianglepath.dotted" : "square.grid.2x2")
+                            Image(systemName: viewMode.next.symbol)
                                 .foregroundColor(.cyan)
                         }
-                        .accessibilityLabel(viewMode == .grid ? "Switch to graph view" : "Switch to grid view")
+                        .accessibilityLabel("Switch to \(viewMode.next.title) view")
                     }
                 }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -192,9 +222,13 @@ struct ScansListView: View {
                     exitEditModeWithBanner("✓ Saved \(exportItems.count) scan\(exportItems.count == 1 ? "" : "s")")
                 }
             }
-            .fullScreenCover(item: $renderRequest) { req in
+            .fullScreenCover(item: $renderRequest, onDismiss: openPickedSpace) { req in
                 // Coloring is the cluster card's and each scan card's job, not the render's.
-                CombinedMeshScreen(request: req)
+                // Open on a space picked there: close the render first, then show the space.
+                CombinedMeshScreen(request: req, onOpenSpace: { locationId in
+                    spaceToOpen = locationId
+                    renderRequest = nil
+                })
             }
             .confirmationDialog(
                 "Delete \(bulkScope == .allScans ? "Locations" : "Scans")",
@@ -387,8 +421,18 @@ struct ScansListView: View {
         switch viewMode {
         case .grid:
             return Set(locations.map { $0.id })
-        case .graph:
+        case .graph, .map:
             return graphVisibleLocationIds
+        }
+    }
+
+    /// Shows the space picked in the 3D render, once the render's cover is gone (pushing while
+    /// it is still closing is dropped).
+    private func openPickedSpace() {
+        guard let id = spaceToOpen else { return }
+        spaceToOpen = nil
+        if let location = locations.first(where: { $0.id == id }) {
+            scanStore.navigationPath.append(location)
         }
     }
 

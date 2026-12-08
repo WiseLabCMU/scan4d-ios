@@ -77,9 +77,12 @@ struct ContentView: View {
             // only begins executing after appear. Idempotent + UserDefaults-guarded + re-entrancy
             // guarded, so it's a safe no-op on every launch after the first.
             await StitchLinkStore.migrateFromFilesIfNeeded(context: modelContext)
-            // Sweep "Adjacent to …" locations orphaned with 0 scans when a freeze/crash hit the
+            // Sweep adjacent locations orphaned with 0 scans when a freeze/crash hit the
             // extend flow's record→save (the location is persisted before its scan is recorded).
             StitchLinkStore.reconcileOrphanedAdjacentLocations(context: modelContext)
+            // Once per device: spaces still named "Adjacent to ..." get their map's numbered name.
+            // After the migration above, which is what makes the maps known.
+            AdjacentSpaceName.renumberLegacyNames(context: modelContext)
             // Control plane: report this phone's inventory now and after every save.
             ControlPlaneSync.shared.captureStateChanged(active: arSessionBusy)
             ControlPlaneSync.shared.start(container: modelContext.container)

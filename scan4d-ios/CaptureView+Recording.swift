@@ -342,9 +342,14 @@ extension CaptureView {
 
     /// Resolves the current location name from the model context.
     func resolveCurrentLocationName() -> String {
-        guard let locId = scanStore.activeLocationForScan else { return "Unknown" }
+        resolveCurrentLocation()?.name ?? "Unknown"
+    }
+
+    /// The space the capture view is working in (`activeLocationForScan`), if it still exists.
+    func resolveCurrentLocation() -> ScanLocation? {
+        guard let locId = scanStore.activeLocationForScan else { return nil }
         let descriptor = FetchDescriptor<ScanLocation>(predicate: #Predicate { $0.id == locId })
-        return (try? modelContext.fetch(descriptor).first?.name) ?? "Unknown"
+        return try? modelContext.fetch(descriptor).first
     }
 
     func performStopRecording(completion: ((CapturedScan?) -> Void)? = nil) {

@@ -58,6 +58,7 @@ enum AppConstants {
         static let rawOverlapMax = "rawOverlapMax"
         static let rawRejectBlur = "rawRejectBlur"
         static let developerMode = "developerMode"
+        static let scansViewMode = "scansViewMode"                       // the Scans tab's view (LibraryViewMode: grid, graph or map), remembered between launches
         static let mockIMU = "mockIMU"
         static let mockCameraImages = "mockCameraImages"
         static let mockDepthMaps = "mockDepthMaps"

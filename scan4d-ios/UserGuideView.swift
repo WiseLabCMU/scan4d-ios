@@ -63,6 +63,19 @@ struct UserGuideView: View {
                               "and carry straight on into the next space."
                     )
                     guideRow(
+                        icon: "map",
+                        title: "Find a Space Again",
+                        text: "A space made by Connect Adjacent is named after its map with a number " +
+                              "(Lab 2, Lab 3); rename it whenever you like. To find one later, the button " +
+                              "at the top left of the Scans tab steps through three views: tiles, linked " +
+                              "tiles, and a floor map. The floor map draws every linked space where it " +
+                              "is, one plan per level, each space in its own colour; an arrow marks the " +
+                              "way to another level. Tap a room to open it, pinch to zoom. " +
+                              "Render together shows the same spaces in 3D in the same colours: tap a " +
+                              "room, its name or its row in the Maps list, then Open. " +
+                              "A space's own screen lists its connected spaces; tap one to go next door."
+                    )
+                    guideRow(
                         icon: "scope",
                         title: "Focus Scan a Region",
                         text: "Rescan Space > Focus on a region photographs one area in detail, like a " +

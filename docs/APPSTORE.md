@@ -55,7 +55,7 @@ TIME-SERIES SCANNING
 • Rescan Space and Link Adjacent Space show a ghost of previous captures, aligned live against detected planes, with relocalization checks and manual alignment
 • Multi-level spaces: steps, landings, and ramps are recovered from the scan's own mesh
 • Bad-scan warning right after save, so a failed capture can be redone on the spot
-• Linked-scan graph with a combined-mesh viewer
+• Linked spaces as a graph, as a floor map of each level, or as one combined 3D mesh; tap a room to open its space
 
 BULK OPERATIONS
 • Multi-select locations and scans for bulk Process, Share, Sync, and Delete with per-tile progress
@@ -96,6 +96,8 @@ Requires a LiDAR-equipped iPhone or iPad Pro. Meta Ray-Ban Smart Glasses support
 • Bad-scan warning right after save so a failed capture can be redone on the spot
 • Scan4D server sync: each space's map, then each processed scan as one bundle, in the background over Wi-Fi; a cloud on each space shows whether the server has its map or everything (replaces Upload and the upload URL)
 • Focus splats: when the server makes a Gaussian splat of a focus scan, its card offers it; tap Download, then tap the card to orbit the splat in its box, see it in place in the room's 3D preview, or lay it over the space itself in AR, dated, to compare then and now
+• Floor map: the Scans tab draws linked spaces where they are, one plan per level and one colour per space; tap a room to open it, and step from a space to the ones next to it
+• Adjacent spaces are named after their map with a number (Lab 2, Lab 3) in place of "Adjacent to ..."
 • Space analyzer: sweep progress in real degrees with honest partial results on timeout
 • Faster, safer exports: memory-bounded blur pipeline and double-tap guards on process, share, and delete
 • Tracking recovery: automatic session re-bootstrap after a mid-scan tracking collapse

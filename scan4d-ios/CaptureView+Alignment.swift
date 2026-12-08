@@ -59,15 +59,15 @@ extension CaptureView {
         print("[BoundaryAnchor] Pin A (source, mapA) captured — heading=\(pinACompassHeading), fit=\(scanStore.ghostAutoAlignFit == nil ? "raw (no trusted plane seat)" : "plane-composed (best-RMS seat)")")
         let pinAId = UUID()  // Metadata ID only — no ARAnchor needed for the stitch link
 
-        // Create new location for the adjacent space
-        let sourceName = resolveCurrentLocationName()
-        let newLocation = ScanLocation(name: "Adjacent to \(sourceName)", scanCase: .linkAdjacent)
+        // Create new location for the adjacent space, numbered within its map ("Lab 2").
+        let newName = AdjacentSpaceName.name(forSpaceAdjacentTo: resolveCurrentLocation(), in: modelContext)
+        let newLocation = ScanLocation(name: newName, scanCase: .linkAdjacent)
         modelContext.insert(newLocation)
         do {
             try modelContext.save()
         } catch {
             print("[CaptureView] Failed to save new location: \(error)")
-            // Drop the just-inserted location so a failed save can't leak a phantom "Adjacent to …"
+            // Drop the just-inserted location so a failed save can't leak a phantom adjacent space
             // into live @Query results (delete() only — NOT rollback(), which would also discard
             // other pending context changes). Mirrors the Flow A extend path.
             modelContext.delete(newLocation)

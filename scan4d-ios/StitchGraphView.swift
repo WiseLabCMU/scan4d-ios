@@ -10,6 +10,16 @@ import simd
 // Each connected cluster offers a "Render together" action that composes the meshes.
 // In edit mode, nodes become selectable for bulk operations; cluster headers gain
 // a "Select All / Deselect" shortcut.
+//
+// The same view is the Scans tab's map (`StitchLayout.floorPlan`): each cluster keeps its
+// header and actions, and its body is the cluster seen from above (FloorMapView) in place
+// of the tiles.
+
+/// What a cluster's body shows: the tile graph, or the floor plan of the stitched map.
+enum StitchLayout {
+    case tiles
+    case floorPlan
+}
 
 struct StitchGraphView: View {
     let locations: [ScanLocation]
@@ -27,10 +37,15 @@ struct StitchGraphView: View {
     /// Cluster-level Color: hands the cluster's scans to the parent's shared bulk-color
     /// path (mixed-color prompt included). Per-scan Color stays on the location's cards.
     var onColorScans: ([CapturedScan]) -> Void = { _ in }
+    var layout: StitchLayout = .tiles
+    /// A room tapped on the floor plan: the parent shows that space. (Tiles navigate by link.)
+    var onOpenSpace: (ScanLocation) -> Void = { _ in }
 
     @AppStorage(AppConstants.Key.controlPlaneHost) private var controlPlaneHost = AppConstants.controlPlaneHost
     @State private var graph: StitchGraph?
     @State private var passwordPrompt: ControlPlanePendingAction?
+    /// Bumped when the 3D render closes: a join fine-tuned there moves rooms, so plans redraw.
+    @State private var planRefresh = 0
 
     /// scanId → CapturedScan, for resolving mesh files during combined render.
     private var scanLookup: [UUID: CapturedScan] {
@@ -52,6 +67,9 @@ struct StitchGraphView: View {
                                     isEditing: isEditing,
                                     selectedLocations: $selectedLocations,
                                     processingByLocation: processingByLocation,
+                                    layout: layout,
+                                    planRefresh: planRefresh,
+                                    onOpenSpace: onOpenSpace,
                                     onRender: { presentRender(for: component) },
                                     onColor: { colorCluster(component) },
                                     onSync: ControlPlaneClient.baseURL(fromHost: controlPlaneHost) == nil ? nil
@@ -69,6 +87,9 @@ struct StitchGraphView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .controlPlanePasswordPrompt($passwordPrompt)
+        .onChange(of: renderRequest?.id) { _, open in
+            if open == nil { planRefresh += 1 }
+        }
         .task(id: locations.map(\.id)) {
             graph = await StitchGraphBuilder.build(from: locations)
             // Publish which locations are visible as graph nodes so the parent's
@@ -152,7 +173,9 @@ struct StitchGraphView: View {
                 colorsURL: scan.colorsFileURL,
                 scanDirectoryURL: scan.scanDirectory,
                 transform: placed.transform,
-                tint: CombinedMeshItem.palette[idx % CombinedMeshItem.palette.count]
+                // The space's one colour (floor map, Connected Spaces); by position only if the
+                // graph has none for it.
+                tint: SpaceTint.uiColor(graph?.tintIndex[placed.locationId] ?? idx)
             ))
         }
         let title = items.count == 1 ? (items.first?.name ?? "Combined") : "\(items.count) Maps"
@@ -186,6 +209,9 @@ private struct ClusterView: View {
     let isEditing: Bool
     @Binding var selectedLocations: Set<PersistentIdentifier>
     var processingByLocation: [UUID: String] = [:]
+    var layout: StitchLayout = .tiles
+    var planRefresh = 0
+    var onOpenSpace: (ScanLocation) -> Void = { _ in }
     let onRender: () -> Void
     let onColor: () -> Void
     /// Sync on the stitched map: every space in the cluster goes to the control plane. nil
@@ -228,6 +254,11 @@ private struct ClusterView: View {
     /// The width of the card that is on screen: the screen less the scroll view's and the
     /// card's padding. The header is laid out to it.
     private var visibleWidth: CGFloat { UIScreen.main.bounds.width - 60 }
+    /// The width of the card's rows: the tile canvas where that is wider than the screen (the
+    /// card then scrolls sideways), the visible width for a floor plan, which is fitted to it.
+    private var rowWidth: CGFloat {
+        layout == .floorPlan ? visibleWidth : max(canvasSize.width, visibleWidth)
+    }
 
     /// The cluster's link mark and how many maps it joins.
     private var headerTitle: some View {
@@ -327,11 +358,11 @@ private struct ClusterView: View {
                 }
             }
             .frame(width: visibleWidth, alignment: .leading)
-            .frame(width: max(canvasSize.width, visibleWidth), alignment: .leading)
+            .frame(width: rowWidth, alignment: .leading)
 
             if let onSync, !isEditing {
                 syncRow(onSync)
-                    .frame(width: max(canvasSize.width, visibleWidth), alignment: .leading)
+                    .frame(width: rowWidth, alignment: .leading)
             }
 
             // Breathing room between the tappable header and the node canvas so taps on the
@@ -341,48 +372,15 @@ private struct ClusterView: View {
                 .padding(.top, 6)
                 .padding(.bottom, 18)
 
-            ZStack(alignment: .topLeading) {
-                // Edges
-                Canvas { ctx, _ in
-                    let pos = positions
-                    for edge in edges {
-                        guard let from = pos[edge.from], let to = pos[edge.to] else { continue }
-                        drawEdge(ctx: &ctx, fromCenter: from, toCenter: to)
-                    }
-                }
-                .frame(width: canvasSize.width, height: canvasSize.height)
-
-                // Nodes
-                ForEach(nodes) { node in
-                    let isSelected = selectedLocations.contains(node.location.persistentModelID)
-
-                    if isEditing {
-                        // In edit mode: tap toggles selection instead of navigating
-                        CompactLocationTile(location: node.location, isEditing: true, isSelected: isSelected,
-                                            processingMessage: processingByLocation[node.location.id])
-                            .frame(width: nodeWidth, height: nodeHeight)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                let pid = node.location.persistentModelID
-                                if selectedLocations.contains(pid) {
-                                    selectedLocations.remove(pid)
-                                } else {
-                                    selectedLocations.insert(pid)
-                                }
-                            }
-                            .position(center(of: node))
-                    } else {
-                        NavigationLink(value: node.location) {
-                            CompactLocationTile(location: node.location, isEditing: false, isSelected: false,
-                                                processingMessage: processingByLocation[node.location.id])
-                                .frame(width: nodeWidth, height: nodeHeight)
-                        }
-                        .buttonStyle(.plain)
-                        .position(center(of: node))
-                    }
-                }
+            if layout == .floorPlan {
+                FloorMapView(component: component, graph: graph, isEditing: isEditing,
+                             selectedLocations: $selectedLocations,
+                             processingByLocation: processingByLocation,
+                             refresh: planRefresh, availableWidth: visibleWidth,
+                             onOpenSpace: onOpenSpace)
+            } else {
+                tileGraph
             }
-            .frame(width: canvasSize.width, height: canvasSize.height)
         }
         .padding(14)
         .background(
@@ -390,6 +388,52 @@ private struct ClusterView: View {
                 .fill(Color.white.opacity(0.05))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.green.opacity(0.25), lineWidth: 1))
         )
+    }
+
+    /// The cluster as linked tiles (the graph view).
+    private var tileGraph: some View {
+        ZStack(alignment: .topLeading) {
+            // Edges
+            Canvas { ctx, _ in
+                let pos = positions
+                for edge in edges {
+                    guard let from = pos[edge.from], let to = pos[edge.to] else { continue }
+                    drawEdge(ctx: &ctx, fromCenter: from, toCenter: to)
+                }
+            }
+            .frame(width: canvasSize.width, height: canvasSize.height)
+
+            // Nodes
+            ForEach(nodes) { node in
+                let isSelected = selectedLocations.contains(node.location.persistentModelID)
+
+                if isEditing {
+                    // In edit mode: tap toggles selection instead of navigating
+                    CompactLocationTile(location: node.location, isEditing: true, isSelected: isSelected,
+                                        processingMessage: processingByLocation[node.location.id])
+                        .frame(width: nodeWidth, height: nodeHeight)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            let pid = node.location.persistentModelID
+                            if selectedLocations.contains(pid) {
+                                selectedLocations.remove(pid)
+                            } else {
+                                selectedLocations.insert(pid)
+                            }
+                        }
+                        .position(center(of: node))
+                } else {
+                    NavigationLink(value: node.location) {
+                        CompactLocationTile(location: node.location, isEditing: false, isSelected: false,
+                                            processingMessage: processingByLocation[node.location.id])
+                            .frame(width: nodeWidth, height: nodeHeight)
+                    }
+                    .buttonStyle(.plain)
+                    .position(center(of: node))
+                }
+            }
+        }
+        .frame(width: canvasSize.width, height: canvasSize.height)
     }
 
     /// The stitched map's Sync, on its own row so the header keeps fitting a phone: a capsule
