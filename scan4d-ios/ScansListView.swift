@@ -3,7 +3,8 @@ import SwiftData
 
 /// The Scans tab's views, in the order its toolbar button steps through them.
 enum LibraryViewMode: String, CaseIterable {
-    /// Every space as a tile, most recently changed first.
+    /// Every space as a tile, by date or name (`LibrarySort`); a stitched map can fold into one
+    /// tile (LibraryGridView).
     case grid
     /// Linked spaces as tiles joined by lines.
     case graph
@@ -48,6 +49,14 @@ struct ScansListView: View {
     @State private var isEditing = false
     /// Remembered: whoever finds spaces on the map wants the tab to open on it.
     @AppStorage(AppConstants.Key.scansViewMode) private var viewModeRaw = LibraryViewMode.grid.rawValue
+    /// The grid's order and grouping, from its sort menu; remembered like the view.
+    @AppStorage(AppConstants.Key.librarySort) private var sortRaw = LibrarySort.date.rawValue
+    @AppStorage(AppConstants.Key.librarySortAscending) private var sortAscending = LibrarySort.date.defaultAscending
+    @AppStorage(AppConstants.Key.libraryGroupLinked) private var groupLinked = false
+    /// The grid's stitched maps and which of them are open, kept here so they outlive a trip
+    /// through the graph and map views.
+    @State private var linkedGroups: [[UUID]]?
+    @State private var openGroups: Set<UUID> = []
     @State private var renderRequest: ComponentRenderRequest?
     /// The space picked in the 3D render to open once the render has closed.
     @State private var spaceToOpen: UUID?
@@ -74,11 +83,8 @@ struct ScansListView: View {
     @AppStorage(AppConstants.Key.controlPlaneHost) private var controlPlaneHost = AppConstants.controlPlaneHost
     @Binding var selectedTab: Int
 
-    let columns = [
-        GridItem(.adaptive(minimum: 160), spacing: 16)
-    ]
-
     private var viewMode: LibraryViewMode { LibraryViewMode(rawValue: viewModeRaw) ?? .grid }
+    private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .date }
 
     var body: some View {
         @Bindable var store = scanStore
@@ -111,40 +117,10 @@ struct ScansListView: View {
                                     layout: viewMode == .map ? .floorPlan : .tiles,
                                     onOpenSpace: { scanStore.navigationPath.append($0) })
                 } else {
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(locations) { location in
-                                ZStack(alignment: .topTrailing) {
-                                    NavigationLink(value: location) {
-                                        LocationGridTile(location: location,
-                                                         processingMessage: bulkProcessingByLocation[location.id])
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(isEditing)
-                                    .opacity(isEditing ? 0.6 : 1.0)
-
-                                    if isEditing {
-                                        let selected = selectedLocations.contains(location.id)
-                                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                            .font(.title2)
-                                            .foregroundColor(selected ? .cyan : .gray)
-                                            .background(Circle().fill(Color.white).padding(4))
-                                            .offset(x: 8, y: -8)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    guard isEditing else { return }
-                                    if selectedLocations.contains(location.id) {
-                                        selectedLocations.remove(location.id)
-                                    } else {
-                                        selectedLocations.insert(location.id)
-                                    }
-                                }
-                            }
-                        }
-                        .padding()
-                    }
+                    LibraryGridView(locations: locations, isEditing: isEditing, selectedLocations: $selectedLocations,
+                                    processingByLocation: bulkProcessingByLocation,
+                                    sort: sort, ascending: sortAscending, groupLinked: groupLinked,
+                                    linkedGroups: $linkedGroups, openGroups: $openGroups)
                 }
 
                 if isEditing {
@@ -160,7 +136,7 @@ struct ScansListView: View {
                 LocationDetailView(location: loc, selectedTab: $selectedTab)
             }
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItemGroup(placement: .navigationBarLeading) {
                     if isEditing {
                         Button(action: {
                             let visibleIds = selectableLocationIds
@@ -183,6 +159,10 @@ struct ScansListView: View {
                                 .foregroundColor(.cyan)
                         }
                         .accessibilityLabel("Switch to \(viewMode.next.title) view")
+
+                        if viewMode == .grid {
+                            sortMenu
+                        }
                     }
                 }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -290,6 +270,49 @@ struct ScansListView: View {
                     .cornerRadius(16)
                     .shadow(radius: 10)
                 }
+            }
+        }
+    }
+
+    // MARK: - Grid order
+
+    /// The grid's sort menu, beside the view button: Date or Name (the one in use shows its
+    /// direction; picking it again reverses it, as in Files), and Group Connected Maps, which
+    /// folds each stitched map into one tile.
+    private var sortMenu: some View {
+        Menu {
+            Section("Sort By") {
+                ForEach(LibrarySort.allCases) { option in
+                    Button(action: { pickSort(option) }) {
+                        if option == sort {
+                            Label(option.title, systemImage: sortAscending ? "chevron.up" : "chevron.down")
+                        } else {
+                            Text(option.title)
+                        }
+                    }
+                }
+            }
+            Section {
+                Toggle(isOn: Binding(get: { groupLinked },
+                                     set: { grouped in withAnimation { groupLinked = grouped } })) {
+                    Label("Group Connected Maps", systemImage: "square.stack")
+                }
+            }
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .foregroundColor(.cyan)
+        }
+        .accessibilityLabel("Sort and group")
+    }
+
+    /// A new order starts in its own direction (newest first, A to Z); the one in use reverses.
+    private func pickSort(_ option: LibrarySort) {
+        withAnimation {
+            if option == sort {
+                sortAscending.toggle()
+            } else {
+                sortRaw = option.rawValue
+                sortAscending = option.defaultAscending
             }
         }
     }
@@ -837,8 +860,9 @@ struct LocationGridTile: View {
                         .font(.caption2)
                         .foregroundColor(.white.opacity(0.7))
                     Spacer()
-                    if let latest = latestScan {
-                        Text(latest.timeSinceCapture)
+                    // When it was last scanned, focus scans included: what the grid's Date order reads.
+                    if let newest = location.newestScan {
+                        Text(newest.timeSinceCapture)
                             .font(.caption2)
                             .foregroundColor(.white.opacity(0.7))
                     }

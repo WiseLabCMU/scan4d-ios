@@ -59,6 +59,9 @@ enum AppConstants {
         static let rawRejectBlur = "rawRejectBlur"
         static let developerMode = "developerMode"
         static let scansViewMode = "scansViewMode"                       // the Scans tab's view (LibraryViewMode: grid, graph or map), remembered between launches
+        static let librarySort = "librarySort"                           // the Scans tab grid's order (LibrarySort: date or name), remembered between launches
+        static let librarySortAscending = "librarySortAscending"         // that order's direction: true = oldest first / A to Z
+        static let libraryGroupLinked = "libraryGroupLinked"             // the grid folds each stitched map into one tile (Group Connected Maps)
         static let mockIMU = "mockIMU"
         static let mockCameraImages = "mockCameraImages"
         static let mockDepthMaps = "mockDepthMaps"
@@ -351,6 +354,21 @@ enum AppConstants {
     /// `nonisolated`: read by the row layout, which SwiftUI may run off the main actor.
     nonisolated static let buttonLabelMinimumScale: CGFloat = 0.75   // the smallest a button's words shrink to before they truncate; below this they stop being readable at arm's length
     nonisolated static let buttonRowMinimumSpacing: CGFloat = 8      // the least space between two buttons of a row: enough that neighbours still read as separate targets
+
+    // MARK: - Scans tab grid (LibraryGridView.swift)
+    static let libraryTileMinWidth: CGFloat = 160              // a space's tile; two fit across the narrowest phone
+    static let libraryGridSpacing: CGFloat = 16
+    static let libraryTileImageHeight: CGFloat = 120           // the tile's picture, a group's mosaic included
+    static let libraryTileCornerRadius: CGFloat = 16
+    static let libraryGroupMosaicMax = 4                       // rooms shown in a folded group's picture; the last says how many more there are
+    static let libraryGroupMosaicSpacing: CGFloat = 2
+    static let libraryGroupThumbMaxPixel: CGFloat = 300        // a mosaic cell is a quarter of a tile
+    static let libraryGroupMoreDim: Double = 0.55              // the black over the last mosaic cell that says "+N" more rooms
+    static let libraryEditingTileOpacity: Double = 0.6         // a tile in edit mode, under its selection mark
+    static let libraryGroupStrokeOpacity: Double = 0.35        // the green outline a stitched map's tiles share (the graph's cluster card is 0.25 on a darker card)
+    static let libraryGroupStackInset: CGFloat = 10            // the card edge behind a folded group, so it reads as a stack
+    static let libraryGroupStackOffset: CGFloat = 5
+    static let libraryGroupHeaderTopPadding: CGFloat = 8       // an open group's header, off the row above
 
     // MARK: - Pipeline Constants
     static let faceClusterThresholdMeters: Float = 1.0      // merge distance for person anchors (~body size; points now sample any body part via segmentation, not a head)
