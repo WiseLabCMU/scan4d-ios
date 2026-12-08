@@ -98,6 +98,7 @@ Requires a LiDAR-equipped iPhone or iPad Pro. Meta Ray-Ban Smart Glasses support
 • Focus splats: when the server makes a Gaussian splat of a focus scan, its card offers it; tap Download, then tap the card to orbit the splat in its box, see it in place in the room's 3D preview, or lay it over the space itself in AR, dated, to compare then and now
 • Floor map: the Scans tab draws linked spaces where they are, one plan per level and one colour per space; tap a room to open it, and step from a space to the ones next to it
 • Adjacent spaces are named after their map with a number (Lab 2, Lab 3) in place of "Adjacent to ..."
+• Room labels: with the mesh hidden, walls, floors and ceilings are filled on their room side only, so from outside you look through them to the furniture inside; their outlines stay
 • Space analyzer: sweep progress in real degrees with honest partial results on timeout
 • Faster, safer exports: memory-bounded blur pipeline and double-tap guards on process, share, and delete
 • Tracking recovery: automatic session re-bootstrap after a mid-scan tracking collapse

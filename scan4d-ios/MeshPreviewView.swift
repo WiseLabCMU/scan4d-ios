@@ -1719,7 +1719,7 @@ struct MeshPreviewView: UIViewRepresentable {
     struct SemanticOutlineResult {
         struct OutlineNode {
             let geometry: SCNGeometry       // wireframe edges (.line)
-            let fillGeometry: SCNGeometry   // filled box faces (.triangles, 75% opacity)
+            let fillGeometry: SCNGeometry   // filled box faces (.triangles, 75% opacity); one inward quad for a wall, floor or ceiling whose inside is known
             /// The ORIGINAL, unconsolidated RoomPlan category this box came from — the rich label
             /// `roomplan.json` has always carried, kept alongside the consolidated class it was
             /// drawn in. Carrying it out of the loader is what lets the preview be re-labelled,
@@ -1783,8 +1783,13 @@ struct MeshPreviewView: UIViewRepresentable {
         // stairwell draws as a single orange slab across the entire staircase.
         let derived = DerivedSurfacesData.load(scanDirectory: scanDir)
 
+        // Which side of each wall, floor and ceiling is the inside of the room (`RoomShell`,
+        // from where the scan was captured). Such a surface is filled on that side only, so the
+        // solid view goes through it from outside; its outline is drawn from both sides.
+        let insideOf = shellSides(of: roomData.surfaces, scanDirectory: scanDir)
+
         // Build outlines for surfaces
-        for surface in roomData.surfaces {
+        for (index, surface) in roomData.surfaces.enumerated() {
             let cls = SemanticClass.fromSurfaceCategory(surface.category)
             guard cls != .none else { continue }
             // A derived level at the same height is the same physical surface measured better: its
@@ -1815,9 +1820,13 @@ struct MeshPreviewView: UIViewRepresentable {
             )
             // Mitigate z-fighting by lowering opacity for co-planar features
             let opacity: CGFloat = (cls == .door || cls == .window) ? 0.3 : 0.75
-            let fill = buildOrientedBoxFillGeometry(
-                dimensions: dims, transform: transform, color: color, opacity: opacity
-            )
+            let inside = insideOf[index]
+            let fill = inside.isOneSided
+                ? buildShellFillGeometry(dimensions: dims, transform: transform, color: color,
+                                         opacity: opacity, inside: inside)
+                : buildOrientedBoxFillGeometry(
+                    dimensions: dims, transform: transform, color: color, opacity: opacity
+                )
             outlineNodes.append(SemanticOutlineResult.OutlineNode(
                 geometry: wireframe, fillGeometry: fill,
                 category: category, confidence: surface.confidence))
@@ -1855,9 +1864,16 @@ struct MeshPreviewView: UIViewRepresentable {
             let wireframe = buildOrientedBoxLineGeometry(
                 dimensions: dims, transform: transform, color: SemanticClass.floor.color
             )
-            let fill = buildOrientedBoxFillGeometry(
-                dimensions: dims, transform: transform, color: SemanticClass.floor.color, opacity: 0.75
-            )
+            // A floor like RoomPlan's own: its inside is above it.
+            let inside = RoomShell.levelSide(
+                normal: RoomShell.Surface(kind: .floor, transform: transform, width: dims.x, height: dims.y).normal,
+                insideIsAbove: true)
+            let fill = inside.isOneSided
+                ? buildShellFillGeometry(dimensions: dims, transform: transform,
+                                         color: SemanticClass.floor.color, opacity: 0.75, inside: inside)
+                : buildOrientedBoxFillGeometry(
+                    dimensions: dims, transform: transform, color: SemanticClass.floor.color, opacity: 0.75
+                )
             // Labelled `.floor` at full detail too, for the same reason they're drawn in the floor
             // class: they ARE floor surfaces. So they keep the floor colour exactly (floor is the
             // only member of its group, hence index 0), and the Floor legend row filters them
@@ -1985,7 +2001,7 @@ struct MeshPreviewView: UIViewRepresentable {
     }
 
     /// Reconstruct a simd_float4x4 from a 16-element column-major float array.
-    private nonisolated static func reconstructMatrix(from flat: [Float]) -> simd_float4x4 {
+    nonisolated static func reconstructMatrix(from flat: [Float]) -> simd_float4x4 {
         guard flat.count == 16 else { return matrix_identity_float4x4 }
         return simd_float4x4(columns: (
             SIMD4(flat[0], flat[1], flat[2], flat[3]),
