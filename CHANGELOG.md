@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.12.0](https://github.com/WiseLabCMU/scan4d-ios/compare/v0.11.0...v0.12.0) (2026-12-08)
+
+
+### Features
+
+* **preview:** see through walls, floors and ceilings from outside the room ([c7beb91](https://github.com/WiseLabCMU/scan4d-ios/commit/c7beb912af31e0a43fd4fd4b18088bc176a99644))
+* **preview:** see through walls, floors and ceilings from outside the room ([b94a6df](https://github.com/WiseLabCMU/scan4d-ios/commit/b94a6dffea58d2cd2543f894fddc2018a1f8e429))
+* **scans:** find a space on a floor map, in the 3D render, or from its neighbours ([ae64ced](https://github.com/WiseLabCMU/scan4d-ios/commit/ae64ced84d5668ffb3facd39f3a202055bbab01d))
+* **scans:** find a space on a floor map, in the 3D render, or from its neighbours ([b8b4dca](https://github.com/WiseLabCMU/scan4d-ios/commit/b8b4dca52b21d46f6929d9e3ac433f102ad2421b))
+* try https then http for a server host typed without a scheme ([8bbf6ce](https://github.com/WiseLabCMU/scan4d-ios/commit/8bbf6ce87454b3fc33cb3d09121805f5bb4492cf))
+
+
+### Bug Fixes
+
+* **timeline:** show date with time on same-day ticks ([0cdee8e](https://github.com/WiseLabCMU/scan4d-ios/commit/0cdee8e2044bbd466fdb7308a5a84eeb1953235b))
+* **ui:** keep button labels on one line on narrow phones ([12c826c](https://github.com/WiseLabCMU/scan4d-ios/commit/12c826c319e41c0fee9c2e91d12ce6533014e0e6))
+
 ## [0.11.0](https://github.com/WiseLabCMU/scan4d-ios/compare/v0.10.0...v0.11.0) (2026-11-20)
 
 
