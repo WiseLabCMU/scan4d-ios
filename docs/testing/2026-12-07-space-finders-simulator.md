@@ -1,6 +1,6 @@
 # Finding a space in a stitched map: simulator check and device plan (2026-12-07)
 
-Records what was checked for [REQ-042](../../REQUIREMENTS.md#req-042-finding-a-space-in-a-stitched-map) before any device saw it, and what a device test has to cover. REQ-042 stays "device test pending" until a dated file here records that test.
+Records what was checked for [REQ-042](../../REQUIREMENTS.md#req-042-finding-a-space-in-a-stitched-map) before any device saw it, and what a device test has to cover. The device test is recorded in the [2026-12-07 closure](2026-12-07-device-test-closure.md).
 
 ## What was checked
 
@@ -26,7 +26,9 @@ Records what was checked for [REQ-042](../../REQUIREMENTS.md#req-042-finding-a-s
 
 Unit tests for the names, the colours and the plan geometry pass.
 
-## Still to be seen on a device
+## The device checks
+
+Written as the plan for the device test; reported as passed in the [closure](2026-12-07-device-test-closure.md).
 
 1. **Renumbering on upgrade.** On a device that has spaces named "Adjacent to ...", install this build over the old one: each such space shows its map's numbered name, a space someone renamed keeps its name, and a second launch changes nothing. With a Scan4D server set, the next sync shows the new names there.
 2. **New names.** Connect Adjacent from a space, and Save & Scan Adjacent from a running scan: the new space is "<first space> N" with the next free number.
