@@ -294,6 +294,11 @@ extension MeshPreviewView {
     /// `backFaceCulling: false` matters as much as the rest: standing inside a room, the near face
     /// of a wall box points away from the camera. Results come back sorted nearest-first, so the
     /// first acceptable one is the box in front.
+    ///
+    /// One kind of box is passed over on purpose: a wall, floor or ceiling whose inside is known
+    /// (`RoomShell`) and which the tap meets from outside. It is see-through from there in the
+    /// solid view, and in the outline view the single-sided mesh already is, so the tap names
+    /// what shows behind it. Tapped from inside the room it is named as before.
     @MainActor
     static func resolveSemanticTap(in view: SCNView, at point: CGPoint,
                                   hiddenLabels: Set<String>,
@@ -305,8 +310,13 @@ extension MeshPreviewView {
             .backFaceCulling: false,
             .boundingBoxOnly: false
         ]
+        let ray = tapRayDirection(in: view, at: point)
         for result in view.hitTest(point, options: options) {
             if let root, !isDescendant(result.node, of: root) { continue }
+            // A wall, floor or ceiling met from its outside has no fill there: the eye goes
+            // through it to what is in the room, and so does the tap.
+            if let inside = shellInsideNormal(of: result.node),
+               RoomShell.isSeenFromOutside(insideNormal: inside, rayDirection: ray) { continue }
             guard let (node, category) = semanticLabelOwner(of: result.node) else { continue }
             guard RoomPlanCategory.isVisible(category: category.rawValue,
                                              hiddenLabels: hiddenLabels) else { continue }

@@ -827,6 +827,8 @@ enum SemanticViewMode: String, CaseIterable {
     /// Mesh geometry with wireframe semantic outlines overlaid.
     case meshWithOutlines
     /// Semantic boxes only (no mesh) — filled at 75% opacity with wireframe edges. "Floor plan" mode.
+    /// A wall, floor or ceiling is filled on its room side only (`RoomShell`), so the view from
+    /// outside goes through it.
     case semanticOnly
 
     /// SF Symbol name for the toolbar button.
@@ -1053,7 +1055,7 @@ enum SemanticClass: String, CaseIterable, Codable {
     }
 
     /// Map from string object category (as stored in roomplan.json) to SemanticClass.
-    static func fromObjectCategory(_ category: String) -> SemanticClass {
+    nonisolated static func fromObjectCategory(_ category: String) -> SemanticClass {
         switch category {
         case "table":                                       return .table
         case "chair", "sofa", "bed":                        return .seat
@@ -1066,7 +1068,7 @@ enum SemanticClass: String, CaseIterable, Codable {
     }
 
     /// Map from string surface category (as stored in roomplan.json) to SemanticClass.
-    static func fromSurfaceCategory(_ category: String) -> SemanticClass {
+    nonisolated static func fromSurfaceCategory(_ category: String) -> SemanticClass {
         switch category {
         case "wall":             return .wall
         case "floor":            return .floor

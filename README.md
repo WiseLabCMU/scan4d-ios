@@ -44,6 +44,7 @@ Each feature links to its entry in [REQUIREMENTS.md](REQUIREMENTS.md), which has
 
 - **Process and Color:** After a save, processing aligns each rescan into its location's shared coordinate frame and builds the ghost that later rescans line up with. The scan card's **Color** button paints the mesh from the scan's photos. ([REQ-032](REQUIREMENTS.md#req-032-post-save-processing--plane-registration-canonical-frame))
 - **Levels and ramps:** Processing recovers the steps, landings and ramps that RoomPlan leaves out. It also keeps curved walls from being flattened to a straight plane. ([REQ-034](REQUIREMENTS.md#req-034-derived-levels--ramps-multi-level-ghost-proxy))
+- **Room labels:** RoomPlan's walls, floors, doors and furniture are saved with each scan and drawn as colored boxes in the 3D preview, where a tap names a box. With the mesh hidden, walls, floors and ceilings are filled on their room side only, so the view from outside goes through them to what is in the room. ([REQ-028](REQUIREMENTS.md#req-028-semantic-labeling))
 - **Coverage and feature files:** Each scan records where the LiDAR sweep looked (`sweep_coverage.bin`) and ARKit's sparse feature points (`arkit_features.bin`). Feature ids carry across scans of a location, so successive scans can be compared for changes. ([REQ-039](REQUIREMENTS.md#req-039-sweep-coverage-export), [REQ-040](REQUIREMENTS.md#req-040-feature-point-cloud-export))
 
 ### Share and sync

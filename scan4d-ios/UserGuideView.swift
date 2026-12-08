@@ -228,7 +228,9 @@ struct UserGuideView: View {
                          "The mesh preview names each box with RoomPlan's full label set " +
                          "(sofa, stove, bathtub and the rest), drawn as shades of these same " +
                          "colors — tap a legend row to hide or show that label, or tap a box " +
-                         "to identify it.")
+                         "to identify it. With the mesh hidden, walls, floors and ceilings are " +
+                         "filled on their room side only: from outside you look through them to " +
+                         "what is in the room, and a tap there names what is behind them.")
                         .font(.caption2)
                         .foregroundColor(.gray)
                 }
