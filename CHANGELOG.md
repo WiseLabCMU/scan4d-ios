@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.13.0](https://github.com/WiseLabCMU/scan4d-ios/compare/v0.12.0...v0.13.0) (2026-12-09)
+
+
+### Features
+
+* **scans:** name linked spaces "(link N)" so none reads like a copy ([48ba3b1](https://github.com/WiseLabCMU/scan4d-ios/commit/48ba3b15f309e92847f847df3641b46ff1fbe426))
+* **scans:** name linked spaces "(link N)" so none reads like a copy ([f421b55](https://github.com/WiseLabCMU/scan4d-ios/commit/f421b55357a4d8c8518427ec7e643f7f9a58004b))
+* **scans:** sort the grid and group connected maps ([6ae62d4](https://github.com/WiseLabCMU/scan4d-ios/commit/6ae62d4a6f10bbd35bb7cc692b0fed7484c95b7d))
+* **scans:** sort the grid and group connected maps ([d3ae3ae](https://github.com/WiseLabCMU/scan4d-ios/commit/d3ae3ae7574deb941390d4d4ba27be0e72a10de5))
+
+
+### Bug Fixes
+
+* **export:** keep Share file names to letters, digits, - _ and . ([601cdf7](https://github.com/WiseLabCMU/scan4d-ios/commit/601cdf71878ab33b70f8dc8ba322b1751b433257))
+
 ## [0.12.0](https://github.com/WiseLabCMU/scan4d-ios/compare/v0.11.0...v0.12.0) (2026-12-08)
 
 
