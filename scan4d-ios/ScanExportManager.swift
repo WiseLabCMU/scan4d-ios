@@ -1013,8 +1013,8 @@ struct ScanExportManager {
 extension CapturedScan {
     func makeExportFilename(format: ExportFormat) -> String {
         let format = format.effective(for: self)   // a focus scan always ships its zip
-        let locationName = self.location?.name.replacingOccurrences(of: " ", with: "_") ?? "Unknown_Location"
-        let scanName = self.name.replacingOccurrences(of: " ", with: "_")
+        let locationName = ExportFilename.part(self.location?.name, fallback: "Unknown_Location")
+        let scanName = ExportFilename.part(self.name, fallback: "Scan")
         let formatStr = format.rawValue.lowercased()
         let timestamp = Int(self.capturedAt.timeIntervalSince1970)
         let fileExt = format.fileExtension
