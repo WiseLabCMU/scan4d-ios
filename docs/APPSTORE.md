@@ -98,7 +98,7 @@ Requires a LiDAR-equipped iPhone or iPad Pro. Meta Ray-Ban Smart Glasses support
 • Scan4D server sync: each space's map, then each processed scan as one bundle, in the background over Wi-Fi; a cloud on each space shows whether the server has its map or everything (replaces Upload and the upload URL)
 • Focus splats: when the server makes a Gaussian splat of a focus scan, its card offers it; tap Download, then tap the card to orbit the splat in its box, see it in place in the room's 3D preview, or lay it over the space itself in AR, dated, to compare then and now
 • Floor map: the Scans tab draws linked spaces where they are, one plan per level and one colour per space; tap a room to open it, and step from a space to the ones next to it
-• Adjacent spaces are named after their map with a number (Lab 2, Lab 3) in place of "Adjacent to ..."
+• Adjacent spaces are named after their map with a link number (Lab (link 2), Lab (link 3)), so none reads like a copy of the first space; older names change to this form once
 • Scans tab order: sort spaces by date or name, and fold each set of linked spaces into one tile that opens in place
 • Room labels: with the mesh hidden, walls, floors and ceilings are filled on their room side only, so from outside you look through them to the furniture inside; their outlines stay
 • Space analyzer: sweep progress in real degrees with honest partial results on timeout

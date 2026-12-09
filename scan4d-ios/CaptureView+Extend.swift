@@ -75,7 +75,7 @@ extension CaptureView {
             self.extendPhaseText = "Stay still — starting new session..."
             self.scanStore.capturePhase = .saving
 
-            // Create new location for the adjacent space, numbered within its map ("Lab 2").
+            // Create new location for the adjacent space, numbered within its map ("Lab (link 2)").
             let newName = AdjacentSpaceName.name(forSpaceAdjacentTo: savedScan.location, in: self.modelContext)
             let newLocation = ScanLocation(name: newName, scanCase: .linkAdjacent)
             self.modelContext.insert(newLocation)
