@@ -250,8 +250,8 @@ struct FloorMapView: View {
                     .frame(width: 10, height: 10)
                 Text(message).fittedLabel()
             } else {
-                // Shrinks before it is cut, and is cut in the middle: numbered names ("Lab 2",
-                // "Lab 3") differ at the end.
+                // Shrinks before it is cut, and is cut in the middle: numbered names
+                // ("Lab (link 2)", "Lab (link 3)") differ at the end.
                 Text(name).fittedLabel().truncationMode(.middle)
             }
         }

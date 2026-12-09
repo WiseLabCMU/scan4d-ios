@@ -396,7 +396,7 @@ private struct SpaceThumbnail: View {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     // swiftlint:disable:next force_try
     let container = try! ModelContainer(for: ScanLocation.self, CapturedScan.self, configurations: config)
-    let names = ["Lab", "Kitchen", "Lab 2", "Garage", "Lab 3", "Lab 10", "Office"]
+    let names = ["Lab", "Kitchen", "Lab (link 2)", "Garage", "Lab (link 3)", "Lab (link 10)", "Office"]
     let locations: [ScanLocation] = names.enumerated().map { index, name in
         let location = ScanLocation(name: name)
         location.scans.append(CapturedScan(name: "Scan", capturedAt: Date().addingTimeInterval(-3600 * Double(index + 1)),
@@ -418,7 +418,7 @@ private struct SpaceThumbnail: View {
 }
 
 #Preview("LinkedGroupTile") {
-    let names = ["Lab", "Lab 2", "Lab 3", "Lab 4", "Lab 5", "Lab 6"]
+    let names = ["Lab", "Lab (link 2)", "Lab (link 3)", "Lab (link 4)", "Lab (link 5)", "Lab (link 6)"]
     let members: [ScanLocation] = names.map { name in
         let location = ScanLocation(name: name)
         location.scans.append(CapturedScan(name: "Scan", vertexCount: 1500, faceCount: 2000))

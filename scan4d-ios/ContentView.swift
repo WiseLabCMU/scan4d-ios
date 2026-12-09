@@ -80,8 +80,11 @@ struct ContentView: View {
             // Sweep adjacent locations orphaned with 0 scans when a freeze/crash hit the
             // extend flow's record→save (the location is persisted before its scan is recorded).
             StitchLinkStore.reconcileOrphanedAdjacentLocations(context: modelContext)
-            // Once per device: spaces still named "Adjacent to ..." get their map's numbered name.
-            // After the migration above, which is what makes the maps known.
+            // Once per device each, after the migration above, which is what makes the maps known:
+            // bare-numbered names ("Lab 2") take the link form with their number ("Lab (link 2)"),
+            // then names still "Adjacent to ..." get the next free one. In that order, so a number
+            // a space already shows is kept.
+            AdjacentSpaceName.relabelBareNumbers(context: modelContext)
             AdjacentSpaceName.renumberLegacyNames(context: modelContext)
             // Control plane: report this phone's inventory now and after every save.
             ControlPlaneSync.shared.captureStateChanged(active: arSessionBusy)

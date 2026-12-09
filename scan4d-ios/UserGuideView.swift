@@ -65,8 +65,9 @@ struct UserGuideView: View {
                     guideRow(
                         icon: "map",
                         title: "Find a Space Again",
-                        text: "A space made by Connect Adjacent is named after its map with a number " +
-                              "(Lab 2, Lab 3); rename it whenever you like. To find one later, the button " +
+                        text: "A space made by Connect Adjacent is named after its map with a link " +
+                              "number (Lab (link 2), Lab (link 3)); rename it whenever you like. To find " +
+                              "one later, the button " +
                               "at the top left of the Scans tab steps through three views: tiles, linked " +
                               "tiles, and a floor map. In the tile view, the sort button beside it orders " +
                               "spaces by date or name (pick the one in use again to reverse it), and " +
