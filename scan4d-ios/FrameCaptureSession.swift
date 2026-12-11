@@ -1841,6 +1841,13 @@ class FrameCaptureSession {
         // — recorded so the correlation is provable from the dataset next time.
         metadata["low_power_mode"] = ProcessInfo.processInfo.isLowPowerModeEnabled
 
+        // Device class (DeviceClass): what this capture could measure. 1 = LiDAR, 2 = no LiDAR.
+        // `hardware_class` is the device's own class; `device_class_simulated` marks a LiDAR
+        // device capturing as class 2 in Developer Mode. Same names as the Android prototype.
+        metadata["device_class"] = DeviceClass.current.rawValue
+        metadata["hardware_class"] = DeviceClass.hardware.rawValue
+        metadata["device_class_simulated"] = DeviceClass.isSimulated
+
         // Semantic labeling: record whether classification was enabled for this session
         let semanticEnabled = UserDefaults.standard.bool(forKey: AppConstants.Key.semanticLabeling)
         metadata["semantic_labeling"] = semanticEnabled

@@ -69,6 +69,7 @@ enum AppConstants {
         static let privacyFilterOffAt = "privacyFilterOffAt"          // when the Privacy Filter was last switched off (seconds since 1970); cleared when it goes back on (PrivacyFilterTimer)
         static let privacyFilterTimeLimitHours = "privacyFilterTimeLimitHours" // Developer Mode: hours the Privacy Filter may stay off before it turns itself back on; 0 = no limit
         static let mockWearable = "mockWearable"
+        nonisolated static let simulatedDeviceClass = "simulatedDeviceClass"      // Developer Mode: capture as a less capable device class (0 = the hardware's own; 2 = class 2, no LiDAR). See DeviceClass
         static let locationScanFilter = "locationScanFilter"   // a space's scan list: Room / Focus / All (ScanListFilter)
         static let activeMeshColor = "activeMeshColor"
         static let ghostMeshColor = "ghostMeshColor"
@@ -169,6 +170,7 @@ enum AppConstants {
         Key.mockCameraImages: mockCameraImages,
         Key.mockDepthMaps: mockDepthMaps,
         Key.mockWearable: mockWearable,
+        Key.simulatedDeviceClass: simulatedDeviceClass,
         // 360° and colorize probes
         Key.colorizeFrom360Faces: colorizeFrom360Faces,
         Key.keepCameraOriginals: keepCameraOriginals,
@@ -259,6 +261,10 @@ enum AppConstants {
     /// The Developer Mode choices, in hours; 0 = no limit.
     static let privacyFilterTimeLimitChoices: [Int] = [12, 24, 168, 0]
     static let mockWearable: Bool = false
+    /// Developer Mode: the device class captures run as (`DeviceClass`). 0 = the hardware's own
+    /// class; 2 = class 2 (no LiDAR) on a LiDAR device, for comparing class 1 and class 2 data of
+    /// the same room. Never more capable than the hardware.
+    static let simulatedDeviceClass: Int = 0
     static let activeMeshColor: String = "Green"
     static let ghostMeshColor: String = "Magenta"
     static let metaWearablesFPS: Double = 7.0

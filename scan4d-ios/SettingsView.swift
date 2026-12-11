@@ -44,6 +44,10 @@ struct SettingsView: View {
     @AppStorage(AppConstants.Key.ghostMeshColor) private var ghostMeshColor: String = AppConstants.ghostMeshColor
     @AppStorage(AppConstants.Key.metaWearablesFPS) private var metaWearablesFPS: Double = AppConstants.metaWearablesFPS
     @AppStorage(AppConstants.Key.semanticLabeling) private var semanticLabeling: Bool = AppConstants.semanticLabeling
+    @AppStorage(AppConstants.Key.simulatedDeviceClass) private var simulatedDeviceClass: Int = AppConstants.simulatedDeviceClass
+    /// Optional: Settings is a sheet, and a missing store must not crash it; nil reads as "no
+    /// capture active".
+    @Environment(ScanStore.self) private var scanStore: ScanStore?
     @AppStorage(AppConstants.Key.scanCoachingEnabled) private var scanCoachingEnabled: Bool = AppConstants.scanCoachingEnabled
     @AppStorage(AppConstants.Key.rigMeasuredDyMeters) private var rigMeasuredDyMeters: Double = 0
     @AppStorage(AppConstants.Key.rigHeightUnitImperial) private var rigHeightUnitImperial: Bool = false
@@ -166,12 +170,13 @@ struct SettingsView: View {
 
     private var developerCaptureSection: some View {
         devSection("CAPTURE", icon: "camera.fill") {
+            captureAsPicker
             devSlider($overlapMax, "Image Overlap Maximum", DevSliderScale(range: 10...100, step: 5, unit: "%"),
                       "Controls maximum overlap between consecutive captured frames. Lower values capture fewer, more distinct frames. Higher values capture more frames with greater overlap.")
             devToggle($rejectBlur, "Reject Blurred Frames",
                       "Automatically discard frames with motion blur or camera shake during capture.")
             devToggle($semanticLabeling, "Semantic Labeling",
-                      "Room structure detection (RoomPlan: walls, floors, doors) during scanning, for semantic labels, registration and the rescan reference. ON by default. Off saves memory, but scans then get no room data and Rescan / Connect Adjacent treat them as bad scans.")
+                      "Room structure detection during scanning (RoomPlan on class 1: walls, floors, doors, furniture; ARKit's labelled planes on class 2), for semantic labels, registration and the rescan reference. ON by default. Off saves memory, but scans then get no room data and Rescan / Connect Adjacent treat them as bad scans.")
             devToggle($meshClassifier, "Mesh Classifier",
                       "Per-face ARKit mesh classification (.meshWithClassification). ON by default — benched at no measurable CPU delta, ~70–100 MB memory — and provides the wall/non-wall labels used for plane registration and the rescan reference mesh. Turn OFF only to re-run the A/B bench (each run stamps meshClassifier=on/off at RECORD-START).")
             videoFormatPicker
@@ -219,6 +224,38 @@ struct SettingsView: View {
             devToggle($pauseVRCompute, "Pause VR Compute",
                       "Skips the entire VR GPU pipeline (point-cloud projection, voxel integration, extraction, and bloom) — not just hides it. Isolation test: if the freeze disappears with this on, the GPU pipeline is implicated. Applied per frame in VR capture.")
         }
+    }
+
+    /// Developer Mode: run captures as a less capable device class (`DeviceClass`), for comparing
+    /// class 1 and class 2 scans of the same room. Locked while a capture is active, so a
+    /// recording never changes class part way through.
+    private var captureAsPicker: some View {
+        let captureActive = scanStore?.isCaptureActive ?? false
+        let hardwareOnly = DeviceClass.hardware == .noLiDAR
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("Capture As")
+                .foregroundColor(.white)
+            Picker("", selection: $simulatedDeviceClass) {
+                Text(DeviceClass.hardware.settingsName).tag(0)
+                if !hardwareOnly {
+                    Text(DeviceClass.noLiDAR.settingsName).tag(DeviceClass.noLiDAR.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .colorScheme(.dark)
+            .disabled(captureActive || hardwareOnly)
+            Text(hardwareOnly
+                 ? "This device has no LiDAR, so it always captures as class 2: photos, poses, ARKit's labelled planes and feature points."
+                 : "Class 2 captures what an iPhone without LiDAR can: photos, poses, ARKit's labelled planes and feature points; no depth, live mesh or RoomPlan. The capture screen shows \"\(DeviceClass.captureLabel)\". Scan the room once per class to compare them. This device may still use its LiDAR for plane detection, so class 2 here can look better than on real class 2 hardware.")
+                .font(.caption)
+                .foregroundColor(.gray)
+            if captureActive {
+                Text("Finish the capture in progress to change this.")
+                    .font(.caption)
+                    .foregroundColor(.orange)
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     private var developerSimulationSection: some View {

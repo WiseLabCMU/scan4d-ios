@@ -86,12 +86,12 @@ A console line saying the glasses and SDK versions are *outside the recommended 
 - The 3D Preview screen is blank.
 
 **Root Cause:**
-- **LiDAR Requirement:** You might be running on a non-LiDAR device (Lite Mode). Mesh reconstruction requires a LiDAR scanner (iPhone Pro / iPad Pro).
+- **LiDAR Requirement:** You might be capturing as device class 2 (no LiDAR: a non-LiDAR device, or Developer Mode → Capture As set to class 2). Mesh reconstruction requires a LiDAR scanner (iPhone Pro / iPad Pro); class 2 saves ARKit's detected planes and feature points instead, and an empty mesh when ARKit found no plane.
 - **Movement Speed:** Moving the camera too quickly prevents ARKit from triangulating the mesh.
 - **Resource Constraints:** The console may show `World tracking performance is being affected by resource constraints`. ARKit pauses mesh generation under heavy thermal or memory load.
 
 **Recovery Steps:**
-1. Check the Dashboard or CaptureView for the blue "Lite Mode" banner. If present, the device lacks LiDAR.
+1. Check CaptureView for the small "Depth estimate only" label. If present, the capture is class 2: check Developer Mode → Capture As, or the device lacks LiDAR.
 2. Scan slower. Watch the HUD's capacity score. If it turns yellow/red, stop the scan and save it, then use **Link Adjacent Space** to start a new chunk.
 
 ### 2. Relocalization Fails (Ghost Mesh Jumps)

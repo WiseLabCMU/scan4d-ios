@@ -7,13 +7,13 @@ import simd
 /// Clean, human-readable representation of a CapturedRoom for `roomplan.json` export.
 /// This is a controlled schema (not Apple's opaque Codable format), providing only the
 /// fields needed for downstream visualization, coaching, and pipeline integration.
-struct RoomPlanExportData: Codable {
+nonisolated struct RoomPlanExportData: Codable {
     let version: Int
     let source: String
     let surfaces: [ExportSurface]
     let objects: [ExportObject]
 
-    struct ExportSurface: Codable {
+    nonisolated struct ExportSurface: Codable {
         let id: String
         let category: String
         let dimensions: Dimensions
@@ -21,7 +21,7 @@ struct RoomPlanExportData: Codable {
         let confidence: String
     }
 
-    struct ExportObject: Codable {
+    nonisolated struct ExportObject: Codable {
         let id: String
         let category: String
         let dimensions: Dimensions
@@ -29,7 +29,7 @@ struct RoomPlanExportData: Codable {
         let confidence: String
     }
 
-    struct Dimensions: Codable {
+    nonisolated struct Dimensions: Codable {
         let width: Float
         let height: Float
         let depth: Float
