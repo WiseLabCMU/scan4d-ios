@@ -11,6 +11,7 @@ import json
 import os
 import plistlib
 import re
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -62,18 +63,27 @@ def merge(base, extra):
             base[key] = value
 
 
+def linked_frameworks(executable):
+    """The frameworks the app links. A Debug build keeps its code in a .debug.dylib next to it."""
+    binaries = [executable, *executable.parent.glob("*.debug.dylib")]
+    output = subprocess.run(["/usr/bin/xcrun", "otool", "-L", *binaries], capture_output=True, text=True, check=True)
+    return set(re.findall(r"/(\w+)\.framework/", output.stdout))
+
+
 def merge_plist():
     env = os.environ
     names = known(env.get("SCAN4D_FEATURES", "").split())
     # The package and the compile flags read one variable, but Xcode resolves them separately. If
     # an SDK was built without its flag, the app would contain the SDK and none of its feature.
+    # Ask the app, not the build folder: that can hold frameworks of an earlier build.
+    products = Path(env["TARGET_BUILD_DIR"])
+    linked = linked_frameworks(products / env["EXECUTABLE_PATH"])
     for name, feature in FEATURES.items():
-        built = [f for f in feature.get("frameworks", [])
-                 if (Path(env["BUILT_PRODUCTS_DIR"]) / f"{f}.framework").exists()]
-        if built and name not in names:
-            fail(f'{", ".join(built)} is in this build but "{name}" is not on. Set SCAN4D_WITH in the '
-                 "environment, not as a build setting (docs/BUILDING.md), then clean the build folder.")
-    path = Path(env["TARGET_BUILD_DIR"]) / env["INFOPLIST_PATH"]
+        extra = sorted(linked & set(feature.get("frameworks", [])))
+        if extra and name not in names:
+            fail(f'the app links {", ".join(extra)}, but "{name}" is not on, so the feature itself is missing. '
+                 "Name it in the SCAN4D_WITH environment variable (docs/BUILDING.md).")
+    path = products / env["INFOPLIST_PATH"]
     info = plistlib.loads(path.read_bytes())
     for name in names:
         merge(info, expand(fragment(name), env))
