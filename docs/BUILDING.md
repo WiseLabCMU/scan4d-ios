@@ -50,15 +50,15 @@ A plain build contains no vendor SDK. Features that need one, or that only some 
 # Command line: any xcodebuild command, with the names separated by spaces
 SCAN4D_WITH=meta xcodebuild -scheme scan4d-ios -destination 'generic/platform=iOS' build CODE_SIGNING_ALLOWED=NO
 
-# Xcode: quit it first, because it reads the variable only when it starts
-open --env SCAN4D_WITH=meta scan4d-ios.xcodeproj
+# Xcode: quit it first, because it takes the names only when it starts
+python3 scripts/optional_features.py xcode meta
 
 # Fastlane: with: is the only thing it looks at, and several names are separated by commas
 bundle exec fastlane build with:meta
 ```
 
 - Set the name in the environment as shown, not as a build setting (`xcodebuild SCAN4D_WITH=meta`): the package that links the SDK reads only the environment, and the build stops.
-- Opening Xcode the usual way gives a plain build again. You can switch back and forth in one build folder.
+- In Xcode the names last until you quit it. Opening it the usual way gives a plain build again, and you can switch back and forth in one build folder. Setting only the variable (`open --env SCAN4D_WITH=meta`) is not enough: Xcode gives it to packages but not to build settings, and the build stops.
 - Every checkout downloads Meta's package, because the project pins its version. It goes into the app only with `meta`.
 - To see what an app contains: `python3 scripts/optional_features.py check <path to .app or .ipa> meta`. Leave out the name for a plain build. The diagnostics log names them too.
 - Your own keys go in `Credentials.secrets.xcconfig`, which git ignores: `cp Credentials.example.xcconfig Credentials.secrets.xcconfig`, then fill it in.

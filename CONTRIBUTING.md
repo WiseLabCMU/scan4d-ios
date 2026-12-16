@@ -83,6 +83,7 @@ A plain build of Scan4D contains no vendor SDK, so anyone can clone, build and s
 ```bash
 bundle exec fastlane beta with:meta      # TestFlight, with the Meta glasses
 SCAN4D_WITH=meta xcodebuild ...          # the same for any xcodebuild command
+python3 scripts/optional_features.py xcode meta    # the same in Xcode (quit it first)
 ```
 
 Use this mechanism, and not a branch, a second target or a hand-edited project, when:
@@ -99,7 +100,7 @@ A setting that a user or tester may change on the device is not an optional feat
 | [OptionalFeatures/Package.swift](OptionalFeatures/Package.swift) | Links the packages of the named features into the app. Stops the build on a name it does not know |
 | [Config/Scan4D.xcconfig](Config/Scan4D.xcconfig) | Turns each name into a compilation condition in capitals: `meta` is `#if META` |
 | [OptionalFeatures/features.json](OptionalFeatures/features.json) | Lists each feature's frameworks and Info.plist file, and whether it may go to the App Store |
-| [scripts/optional_features.py](scripts/optional_features.py) | Adds the feature's Info.plist keys and records its name in the app (a build phase), and checks that a finished app has exactly the features asked for (CI and Fastlane) |
+| [scripts/optional_features.py](scripts/optional_features.py) | Adds the feature's Info.plist keys and records its name in the app (a build phase), and checks that a finished app has exactly the features asked for (CI and Fastlane). Opens Xcode with features on |
 
 **To add one:** the steps, then a [worked example](#example-a-feature-called-kitchen_sink). `meta` is the one to copy for a feature with an SDK.
 

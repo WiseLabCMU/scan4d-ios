@@ -5,6 +5,7 @@ import PackageDescription
 // A build has none of them unless SCAN4D_WITH names them:
 //
 //   bundle exec fastlane beta with:meta          SCAN4D_WITH=meta xcodebuild ...
+//   python3 scripts/optional_features.py xcode meta
 //
 // This package links what each one needs. The app's code for it sits behind `#if NAME`, set from
 // the same variable in Config/Scan4D.xcconfig.

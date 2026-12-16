@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Optional features: the parts of Scan4D that a build has only when SCAN4D_WITH names them.
 
+  optional_features.py xcode [name ...]           opens the project in Xcode with these on
   optional_features.py merge-plist                Xcode build phase: adds their Info.plist keys and names
   optional_features.py check <app|ipa> [name ...] fails unless the app has exactly these
   optional_features.py app-store [name ...]       fails if one may not go to the App Store
@@ -33,6 +34,22 @@ def known(names):
         if name not in FEATURES:
             fail(f'"{name}" is not an optional feature. Known: {", ".join(sorted(FEATURES))}')
     return sorted(set(names))
+
+
+def open_xcode(names):
+    """Opens the project with the names set for as long as this Xcode runs; nothing is saved.
+
+    Xcode gives environment variables to packages but not to build settings (xcodebuild gives them
+    to both), so the names also go in as an application-wide build setting. That is where Xcode
+    keeps Settings > Locations > Custom Paths, so those are off until Xcode is opened normally.
+    """
+    value = " ".join(known(names))
+    # A running Xcode would open the project and ignore both.
+    if subprocess.run(["/usr/bin/pgrep", "-x", "Xcode"], stdout=subprocess.DEVNULL).returncode == 0:
+        fail("Xcode is running. Quit it and run this again: it takes the names only when it starts.")
+    subprocess.run(["/usr/bin/open", "--env", f"SCAN4D_WITH={value}",
+                    str(ROOT.parent / "scan4d-ios.xcodeproj"),
+                    "--args", "-IDEApplicationwideBuildSettings", f'{{SCAN4D_WITH = "{value}";}}'], check=True)
 
 
 def fragment(name):
@@ -82,7 +99,8 @@ def merge_plist():
         extra = sorted(linked & set(feature.get("frameworks", [])))
         if extra and name not in names:
             fail(f'the app links {", ".join(extra)}, but "{name}" is not on, so the feature itself is missing. '
-                 "Name it in the SCAN4D_WITH environment variable (docs/BUILDING.md).")
+                 f"In Xcode: quit it, then run: python3 scripts/optional_features.py xcode {name}. "
+                 "Elsewhere: name it in the SCAN4D_WITH environment variable (docs/BUILDING.md).")
     path = products / env["INFOPLIST_PATH"]
     info = plistlib.loads(path.read_bytes())
     for name in names:
@@ -136,7 +154,9 @@ def check(app, names):
 
 def main(args):
     command, rest = (args[0], args[1:]) if args else ("", [])
-    if command == "merge-plist":
+    if command == "xcode":
+        open_xcode(rest)
+    elif command == "merge-plist":
         merge_plist()
     elif command == "app-store":
         for name in known(rest):
