@@ -85,10 +85,15 @@ Testing with Meta Ray-Ban glasses (proxy mode, REQ-017) needs a few manual steps
    Register your `MetaAppID`, `ClientToken` and `TeamID` in the Meta Wearables Developer Center. Keep the real values on your machine only: the privacy guard refuses a staged plist that carries them (see CONTRIBUTING, Credentials). Put them into `Custom-Info.plist` locally without staging the file, or leave them blank to work in the Meta app's developer mode.
 
 3. **Developer mode in the Meta AI app**
-   Without registered production credentials:
-   - Open the Meta AI companion app (formerly Meta View) on the test iPhone.
-   - Go to Settings > Developer Mode and turn it on.
-   - When you tap Connect in Scan4D, it deep-links to the Meta AI app; tap Allow on the developer prompt to authorize the local stream.
+   A build without a `MetaAppID` can use the glasses only through developer mode. The committed `Custom-Info.plist` has none, so this covers TestFlight builds as well as local ones. Since December 9, 2026, Meta requires a verified developer account and a designated Meta account before developer mode turns on ([Meta's verification guide](https://wearables.developer.meta.com/docs/develop/verification/)).
+   - **Verify**, in the [Wearables Developer Center](https://wearables.developer.meta.com) under Team > Verification. Business verification is done once by an organization admin, covers the whole team and allows up to 10 test accounts. Identity verification covers one developer and that developer's own Meta account; each teammate who needs developer mode does their own.
+   - **Designate the Meta account** used in the Meta AI app on the test iPhone:
+     - Business verification: Team > Members > Team accounts > Add account. Enter the account's email, select Get link, and send the link to the person who signs in to that account.
+     - Identity verification: Team > Members, then Connect on your own row. Enter the account's email, select Get link, then open the link while signed in to that account and accept.
+   - **Turn developer mode on:** update the Meta AI app (formerly Meta View) to v300 or later and sign in with the designated account. Go to Settings > App Info, tap the App version number five times, and turn on the Developer Mode toggle that appears.
+   - **Connect:** when you tap Connect in Scan4D, it deep-links to the Meta AI app; tap Allow on the developer prompt to authorize the local stream.
+
+   Testers can do without developer mode and verification only through a [Meta release channel](https://wearables.developer.meta.com/docs/develop/dat/set-up-release-channels), which needs a verified organization and a build that carries the registered `MetaAppID`. Our TestFlight builds carry no `MetaAppID`, so they cannot use one yet.
 
 4. **Checks**
    - **Compilation:** the project compiles cleanly with the package linked.

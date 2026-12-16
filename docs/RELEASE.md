@@ -103,6 +103,8 @@ After the build finishes processing on App Store Connect (~10-20 min):
 
 ### 6. App Store Submission & Privacy Docs
 
+> **Warning: do not submit a build that contains the Meta Wearables SDK to the App Store.** Meta does not support App Store publishing for apps built with its Device Access Toolkit yet, and says to expect a rejection: the SDK uses Apple's ExternalAccessory framework, which falls under Apple's MFi program and privacy manifest rules ([App Store warning in Meta's iOS guide](https://wearables.developer.meta.com/docs/develop/dat/build-integration-ios/), checked 2026-12-16). Every Scan4D build contains this SDK today. TestFlight uploads are not affected. Check Meta's page again before each submission.
+
 If this release is going to production (App Store), ensure the following are updated before submitting for review:
 1. **Automated Screenshots:** Run `bundle exec fastlane snapshot` to automatically capture updated UI screenshots for the App Store using your UI tests.
 2. **App Store Listing:** Update "What's New" and Promotional Text. Ensure your newly generated screenshots accurately reflect significant UI changes.
