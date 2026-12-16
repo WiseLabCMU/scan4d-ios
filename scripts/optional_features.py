@@ -95,6 +95,8 @@ def contains(whole, part):
 
 def check(app, names):
     names = known(names)
+    if not (app / "Info.plist").exists():
+        fail(f"no app at {app}")
     problems = []
     info = plistlib.loads((app / "Info.plist").read_bytes())
     recorded = info.get(RECORD, [])

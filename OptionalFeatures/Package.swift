@@ -15,7 +15,8 @@ struct Feature {
     var products: [Target.Dependency] = []
 }
 
-// Same names as features.json.
+// Same names as features.json: lowercase letters, digits and underscores, because each one in
+// capitals is also a Swift flag.
 let features: [String: Feature] = [
     // The exact version is pinned in the Xcode project, where Dependabot updates it. This range
     // only has to contain it.

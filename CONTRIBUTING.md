@@ -101,9 +101,9 @@ A setting that a user or tester may change on the device is not an optional feat
 | [OptionalFeatures/features.json](OptionalFeatures/features.json) | Lists each feature's frameworks and Info.plist file, and whether it may go to the App Store |
 | [scripts/optional_features.py](scripts/optional_features.py) | Adds the feature's Info.plist keys and records its name in the app (a build phase), and checks that a finished app has exactly the features asked for (CI and Fastlane) |
 
-**To add one** (`meta` is the example to copy):
+**To add one:** the steps, then a [worked example](#example-a-feature-called-kitchen_sink). `meta` is the one to copy for a feature with an SDK.
 
-1. Pick a short lowercase name that also works as a Swift condition.
+1. Pick a short name of lowercase letters, digits and underscores. In capitals it becomes the Swift flag, and a flag cannot have a hyphen: `kitchen_sink`, not `kitchen-sink`.
 2. Add it to `features` in `Package.swift`. With an SDK, give its products and package there, with a version range that contains the pinned version, and add the package to the Xcode project with an exact version (File > Add Package Dependencies, without adding it to a target), so `Package.resolved` and Dependabot cover it. Without an SDK, `Feature()` is enough.
 3. Add it to `features.json`. Set `"appStore": false`, with a note that says why, until you have checked that it may go there.
 4. Put Info.plist keys that only it needs in `OptionalFeatures/<name>/Info.plist`, not in `Custom-Info.plist`. Keys of your own go in `Credentials.example.xcconfig`, empty.
@@ -118,6 +118,68 @@ A setting that a user or tester may change on the device is not an optional feat
 - Its buttons, settings and guide pages are behind the condition, so a build without it does not offer what it cannot do.
 - Use `#if NAME`, not `#if canImport(SDK)`. When only a `canImport` answer changes, Xcode does not recompile the file, and the app ends up with the SDK but not the feature.
 - Vendor binaries never enter the repo.
+
+#### Example: a feature called `kitchen_sink`
+
+A made-up service with its own key, which only some builds should have.
+
+1. In `OptionalFeatures/Package.swift`, add it to `features`:
+
+   ```swift
+   "kitchen_sink": Feature()     // with an SDK: Feature(packages: [...], products: [...]), as meta has
+   ```
+
+2. In `OptionalFeatures/features.json`, add an entry. With an SDK, also list its `"frameworks"`, as `meta` does:
+
+   ```json
+   "kitchen_sink": {
+     "title": "Kitchen sink",
+     "infoPlist": "kitchen_sink/Info.plist",
+     "appStore": false,
+     "appStoreNote": "Not reviewed for the App Store yet."
+   }
+   ```
+
+3. In `OptionalFeatures/kitchen_sink/Info.plist`, put the keys only it needs. Leave out the file, and `"infoPlist"` above, if there are none:
+
+   ```xml
+   <key>KitchenSinkAPIKey</key>
+   <string>$(KITCHEN_SINK_API_KEY)</string>
+   ```
+
+   Add an empty `KITCHEN_SINK_API_KEY =` to `Credentials.example.xcconfig`, and your real key to your own `Credentials.secrets.xcconfig`. The app reads it with `Bundle.main.object(forInfoDictionaryKey: "KitchenSinkAPIKey")`, which is nil when no key is set.
+
+4. Put the code in `scan4d-ios/KitchenSink.swift`, and each place that uses it, behind the flag:
+
+   ```swift
+   #if KITCHEN_SINK
+   enum KitchenSink {
+       static func start() { }
+   }
+   #endif
+   ```
+
+   ```swift
+   #if KITCHEN_SINK
+   KitchenSink.start()
+   #endif
+   ```
+
+5. In `.github/workflows/build.yml`, add a row to the matrix, and add the feature to the table in `docs/BUILDING.md`:
+
+   ```yaml
+   - name: Compile with the kitchen sink
+     with: kitchen_sink
+   ```
+
+6. Build it alone, together with the others, and not at all:
+
+   ```bash
+   SCAN4D_WITH=kitchen_sink xcodebuild -scheme scan4d-ios -destination 'generic/platform=iOS' build CODE_SIGNING_ALLOWED=NO
+   SCAN4D_WITH="meta kitchen_sink" xcodebuild ...
+   xcodebuild ...
+   bundle exec fastlane beta with:meta,kitchen_sink
+   ```
 
 ### 3. Code Style & Architecture
 
