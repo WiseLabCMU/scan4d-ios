@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.13.0](https://github.com/WiseLabCMU/scan4d-ios/compare/v0.12.0...v0.13.0) (2026-12-16)
+
+
+### Features
+
+* build without vendor SDKs by default, and add them by name ([fd3f981](https://github.com/WiseLabCMU/scan4d-ios/commit/fd3f981c21390d06b1ef6fe13e8be2b1f69de864))
+* build without vendor SDKs by default, and add them by name ([a12c508](https://github.com/WiseLabCMU/scan4d-ios/commit/a12c508484e53618ec4dcec404348281daaa0007)), closes [#165](https://github.com/WiseLabCMU/scan4d-ios/issues/165)
+* **scans:** name linked spaces "(link N)" so none reads like a copy ([48ba3b1](https://github.com/WiseLabCMU/scan4d-ios/commit/48ba3b15f309e92847f847df3641b46ff1fbe426))
+* **scans:** name linked spaces "(link N)" so none reads like a copy ([f421b55](https://github.com/WiseLabCMU/scan4d-ios/commit/f421b55357a4d8c8518427ec7e643f7f9a58004b))
+* **scans:** sort the grid and group connected maps ([6ae62d4](https://github.com/WiseLabCMU/scan4d-ios/commit/6ae62d4a6f10bbd35bb7cc692b0fed7484c95b7d))
+* **scans:** sort the grid and group connected maps ([d3ae3ae](https://github.com/WiseLabCMU/scan4d-ios/commit/d3ae3ae7574deb941390d4d4ba27be0e72a10de5))
+
+
+### Bug Fixes
+
+* build optional features from the Xcode app ([cd00df8](https://github.com/WiseLabCMU/scan4d-ios/commit/cd00df8f7821426c319c0babf8a1bd4a17007511))
+* build optional features from the Xcode app ([a30066e](https://github.com/WiseLabCMU/scan4d-ios/commit/a30066e16e6c2c8f1f0bcb81ed0bcf3a1df3eb61))
+* **build:** do not mistake an old build's SDK for part of this one ([5677b34](https://github.com/WiseLabCMU/scan4d-ios/commit/5677b3457e81b6346361f750f9ce5e4095f12166))
+* **build:** do not mistake an old build's SDK for part of this one ([f57e60f](https://github.com/WiseLabCMU/scan4d-ios/commit/f57e60ffa6ca7e8de3b644d377b695ab1b45eb8c))
+* **export:** keep Share file names to letters, digits, - _ and . ([601cdf7](https://github.com/WiseLabCMU/scan4d-ios/commit/601cdf71878ab33b70f8dc8ba322b1751b433257))
+
 ## [0.12.0](https://github.com/WiseLabCMU/scan4d-ios/compare/v0.11.0...v0.12.0) (2026-12-08)
 
 
