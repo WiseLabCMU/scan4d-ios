@@ -12,7 +12,8 @@
 #
 #   2. Raw capture artifacts (scan bundles, 360° equirects, downloaded .xcappdata
 #      containers), and *.secrets.xcconfig files.
-#   3. Credential values in tracked plists and literal SDK secrets in Swift (below). A 360° still sees everyone in the room, and per-face blur for
+#   3. Credential values in tracked plists, build settings (.xcconfig, project.pbxproj) and
+#      Swift (below). A 360° still sees everyone in the room, and per-face blur for
 #      equirects is not implemented yet (docs/design/still-source-360.md, P3), so any
 #      raw still that escapes the device is a privacy leak.
 
@@ -75,6 +76,17 @@ pg_swift_secret_violations() {
     local content="$1"
     printf '%s\n' "$content" | grep -nE 'setAppid\("[^"]{4,}",[[:space:]]*secret:[[:space:]]*"[^"]{8,}"' \
         | grep -vE '"(Appid|secret|YOUR_[A-Za-z_]+|<[^>]+>)"' | cut -d: -f1 | tr '\n' ' ' || true
+}
+
+# pg_setting_secret_violations <xcconfig-or-pbxproj-content>
+#   5. A vendor key given a value as a build setting: in a tracked .xcconfig, or in project.pbxproj,
+#      where Xcode's build settings editor would put it. Empty values and $(SETTING) references
+#      are allowed. Echoes the names of the settings. Always returns 0, as above.
+pg_setting_secret_violations() {
+    local content="$1"
+    printf '%s\n' "$content" \
+        | grep -E '^[[:space:]]*"?[A-Z0-9_]*(APP_ID|APPID|TOKEN|SECRET|API_KEY)[A-Z0-9_]*(\[[^]]*\])?"?[[:space:]]*=[[:space:]]*"?[^[:space:]"$;/]' \
+        | sed -E 's/^[[:space:]]*"?([A-Z0-9_]+).*/\1/' | sort -u | tr '\n' ' ' || true
 }
 
 # pg_is_forbidden_path <path>  -> exit 0 if the path is a raw capture artifact.

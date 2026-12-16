@@ -84,6 +84,9 @@ build.log
 *.certSigningRequest
 *.mobileprovision
 
+# Local keys for vendor SDKs — NEVER commit (Credentials.example.xcconfig)
+*.secrets.xcconfig
+
 # AI tooling
 .claude/
 

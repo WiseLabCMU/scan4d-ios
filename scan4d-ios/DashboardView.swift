@@ -5,7 +5,9 @@ struct DashboardView: View {
     @AppStorage(AppConstants.Key.developerMode) private var developerMode = false
     @State private var showSettings = false
     @State private var serverStatus: ServerStatus = .unknown
+    #if META
     @State private var wearableManager = MetaWearableManager.shared
+    #endif
     @State private var thetaManager = ThetaCameraManager.shared
     @State private var bleManager = ThetaBLEManager.shared
 
@@ -93,6 +95,7 @@ struct DashboardView: View {
                         ServerCard(name: "Lab_Scanner_Beta", model: "Beta-3 | 192.168.1.115", isConnected: false, isDisabled: true)
                         */
 
+                        #if META
                         Text("WEARABLE DEVICES (PROXY SCAN)")
                             .font(.subheadline)
                             .foregroundColor(.gray)
@@ -229,6 +232,7 @@ struct DashboardView: View {
                             .foregroundColor(.white)
                         }
                         .padding(.horizontal)
+                        #endif
 
                         // MARK: - 360° Still Source (Theta OSC spike)
                         Text("360° CAMERA (STILL SOURCE)")
@@ -270,8 +274,10 @@ struct DashboardView: View {
             .preferredColorScheme(.dark)
             .onAppear {
                 if serverConfigured { checkServer() }
+                #if META
                 // Refresh wearable state when returning to this tab
                 wearableManager.refreshDevices()
+                #endif
             }
         }
     }
@@ -491,6 +497,7 @@ struct ServerCard: View {
     }
 }
 
+#if META
 struct WearableCard: View {
     var name: String
     var deviceId: String
@@ -560,6 +567,7 @@ struct WearableCard: View {
         .opacity(isDisabled ? 0.6 : 1.0)
     }
 }
+#endif
 
 /// Dashboard card for the 360° still source. A state machine, not a panel: with no
 /// camera saved it is a single "Add Ricoh Theta 360° Camera" button; once saved it

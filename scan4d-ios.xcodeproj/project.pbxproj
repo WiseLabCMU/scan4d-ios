@@ -7,8 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C901CDB92F74E87700C5F941 /* MWDATCamera in Frameworks */ = {isa = PBXBuildFile; productRef = C901CDB82F74E87700C5F941 /* MWDATCamera */; };
-		C901CDBB2F74E87700C5F941 /* MWDATCore in Frameworks */ = {isa = PBXBuildFile; productRef = C901CDBA2F74E87700C5F941 /* MWDATCore */; };
+		C90D5DC22FF0000000000002 /* OptionalFeatures in Frameworks */ = {isa = PBXBuildFile; productRef = C90D5DC12FF0000000000001 /* OptionalFeatures */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -32,6 +31,7 @@
 		C93B8BCE2F568A6F00785D6B /* scan4d-ios.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "scan4d-ios.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		C994223E2FA29616004526C4 /* scan4d-iosUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "scan4d-iosUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		DD0000000000000000000002 /* scan4d-iosTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "scan4d-iosTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		C90D5DC32FF0000000000003 /* Scan4D.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Scan4D.xcconfig; path = Config/Scan4D.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -57,8 +57,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C901CDB92F74E87700C5F941 /* MWDATCamera in Frameworks */,
-				C901CDBB2F74E87700C5F941 /* MWDATCore in Frameworks */,
+				C90D5DC22FF0000000000002 /* OptionalFeatures in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -82,6 +81,7 @@
 		C93B8BC52F568A6F00785D6B = {
 			isa = PBXGroup;
 			children = (
+				C90D5DC32FF0000000000003 /* Scan4D.xcconfig */,
 				C93B8BD02F568A6F00785D6B /* scan4d-ios */,
 				C994223F2FA29616004526C4 /* scan4d-iosUITests */,
 				DD0000000000000000000003 /* scan4d-iosTests */,
@@ -110,6 +110,7 @@
 				C93B8BCB2F568A6F00785D6B /* Frameworks */,
 				C93B8BF02F568B0000785D6B /* Pull Release Tag From Github */,
 				C93B8BCC2F568A6F00785D6B /* Resources */,
+				C90D5DC42FF0000000000004 /* Add Optional Features */,
 			);
 			buildRules = (
 			);
@@ -120,8 +121,7 @@
 			);
 			name = "scan4d-ios";
 			packageProductDependencies = (
-				C901CDB82F74E87700C5F941 /* MWDATCamera */,
-				C901CDBA2F74E87700C5F941 /* MWDATCore */,
+				C90D5DC12FF0000000000001 /* OptionalFeatures */,
 			);
 			productName = "scan4d-ios";
 			productReference = C93B8BCE2F568A6F00785D6B /* scan4d-ios.app */;
@@ -207,6 +207,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				C901CDB72F74E87700C5F941 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */,
+				C90D5DC02FF0000000000000 /* XCLocalSwiftPackageReference "OptionalFeatures" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C93B8BCF2F568A6F00785D6B /* Products */;
@@ -245,6 +246,23 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		C90D5DC42FF0000000000004 /* Add Optional Features */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Add Optional Features";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Info.plist keys of the optional features in this build (docs/BUILDING.md).\nexec /usr/bin/python3 \"$SRCROOT/scripts/optional_features.py\" merge-plist\n";
+			showEnvVarsInLog = 0;
+		};
 		C93B8BF02F568B0000785D6B /* Pull Release Tag From Github */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -430,6 +448,7 @@
 		};
 		C93B8BDA2F568A7000785D6B /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C90D5DC32FF0000000000003 /* Scan4D.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -472,6 +491,7 @@
 		};
 		C93B8BDB2F568A7000785D6B /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C90D5DC32FF0000000000003 /* Scan4D.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -639,6 +659,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		C90D5DC02FF0000000000000 /* XCLocalSwiftPackageReference "OptionalFeatures" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = OptionalFeatures;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		C901CDB72F74E87700C5F941 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -651,15 +678,9 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		C901CDB82F74E87700C5F941 /* MWDATCamera */ = {
+		C90D5DC12FF0000000000001 /* OptionalFeatures */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = C901CDB72F74E87700C5F941 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */;
-			productName = MWDATCamera;
-		};
-		C901CDBA2F74E87700C5F941 /* MWDATCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C901CDB72F74E87700C5F941 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */;
-			productName = MWDATCore;
+			productName = OptionalFeatures;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -53,6 +53,14 @@ while IFS= read -r -d '' f; do
         fi
         ;;
     esac
+    case "$f" in
+    *.xcconfig|*.pbxproj)
+        shits=$(pg_setting_secret_violations "$(git show "$REF:$f" 2>/dev/null || true)")
+        if [ -n "$shits" ]; then
+            annotate "$f" "credential value(s) for $shits committed — put yours in Credentials.secrets.xcconfig (CONTRIBUTING.md -> Credentials)"
+        fi
+        ;;
+    esac
     if pg_is_forbidden_path "$f"; then
         annotate "$f" "raw capture artifact committed (unblurred imagery of people)"
     fi

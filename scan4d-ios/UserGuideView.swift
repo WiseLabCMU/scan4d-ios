@@ -283,6 +283,7 @@ struct UserGuideView: View {
                 }
                 .listRowBackground(Color.white.opacity(0.05))
 
+                #if META
                 // MARK: - Supported Wearables
                 Section {
                     appRow(name: "Meta Ray-Ban Smart Glasses", icon: "eyeglasses", color: .indigo,
@@ -298,13 +299,16 @@ struct UserGuideView: View {
                         .foregroundColor(.gray)
                 }
                 .listRowBackground(Color.white.opacity(0.05))
+                #endif
 
                 // MARK: - Device Connection Guides
                 Section {
+                    #if META
                     NavigationLink(destination: MetaConnectionGuideView()) {
                         guideRow(icon: "eyeglasses", title: "Connect Meta Ray-Ban",
                                  text: "Pair in Meta AI, grant camera access, and stream proxy frames during a scan.")
                     }
+                    #endif
                     NavigationLink(destination: ThetaConnectionGuideView()) {
                         guideRow(icon: "camera.aperture", title: "Connect Ricoh Theta",
                                  text: "Join the 360° camera's Wi‑Fi and trigger stills from the Dashboard.")

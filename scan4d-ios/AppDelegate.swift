@@ -10,7 +10,6 @@ import SwiftData
 import UIKit
 import CoreText
 import QuartzCore
-import MWDATCore
 
 /// UIApplicationDelegate for orientation locking support.
 /// CaptureView sets `orientationLocked = true` on appear to lock portrait during scanning.
@@ -77,11 +76,7 @@ struct Scan4DApp: App {
             PerfDiag.log(String(format: "[PerfDiag] CoreText/MobileGestalt warm-up took %.0f ms (off main)",
                                 (CACurrentMediaTime() - t0) * 1000))
         }
-        do {
-            try Wearables.configure()
-        } catch {
-            print("Failed to configure Meta Wearables SDK: \(error)")
-        }
+        MetaWearableManager.configure()
         // Clear scans an earlier run left converting before any UI can start an export. Not under
         // unit tests, which must not touch the real store.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
@@ -131,27 +126,9 @@ struct Scan4DApp: App {
                 ContentView()
                     .onOpenURL { url in
                         // A focus region handed over by a downstream processor (FocusRegionInbox);
-                        // everything else is the Meta Wearables SDK's.
+                        // everything else is the Meta glasses', in a build that has them.
                         if FocusRegionInbox.shared.receive(url) { return }
-                        Task {
-                            do {
-                                // Since SDK 1.0 the Meta AI app can start registration itself. The
-                                // plain handleUrl(_:) throws on such a URL, so take the request and
-                                // continue it: the user already chose Scan4D in Meta AI, so a
-                                // second confirmation here would only add a tap.
-                                _ = try await Wearables.shared.handleUrl(url) { request in
-                                    Task {
-                                        do {
-                                            try await request.continueRegistration()
-                                        } catch {
-                                            print("[MetaWearable] Registration from Meta AI failed: \(error)")
-                                        }
-                                    }
-                                }
-                            } catch {
-                                print("Error handling Wearables URL: \(error)")
-                            }
-                        }
+                        MetaWearableManager.handle(url)
                     }
             }
         }

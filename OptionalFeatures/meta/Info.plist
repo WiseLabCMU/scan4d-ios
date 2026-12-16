@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- Added to the app's Info.plist in builds with the Meta glasses (scripts/optional_features.py).
+     A key whose $(SETTING) is empty is left out. -->
+<dict>
+	<!-- wisescandat keeps the pre-rename name on purpose: the Meta AI app returns to the
+	     app by this scheme, so renaming it can break glasses registration. -->
+	<key>MWDAT</key>
+	<dict>
+		<key>AppLinkURLScheme</key>
+		<string>wisescandat://</string>
+		<!-- From Credentials.secrets.xcconfig, which git ignores. Without them the glasses
+		     work only in the Meta AI app's developer mode. -->
+		<key>MetaAppID</key>
+		<string>$(META_APP_ID)</string>
+		<key>ClientToken</key>
+		<string>$(META_CLIENT_TOKEN)</string>
+		<key>TeamID</key>
+		<string>$(META_TEAM_ID)</string>
+	</dict>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>fb-viewapp</string>
+		<string>meta-ai</string>
+	</array>
+	<key>UISupportedExternalAccessoryProtocols</key>
+	<array>
+		<string>com.meta.ar.wearable</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-peripheral</string>
+		<string>external-accessory</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>org.arenaxr.scan4d.dat</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>wisescandat</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
