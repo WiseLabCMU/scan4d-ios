@@ -31,7 +31,7 @@ Because this is a hard SDK block, you must update the DAT app on the glasses to 
 2. **Unpair & Re-pair:** 
    - Open the Meta View app -> Settings -> Your Glasses -> **Unpair**.
    - Put the glasses in their case, hold the back pairing button until the LED pulses blue, and pair them again.
-   - You **must** re-enable Developer Mode (tap the version number 5 times in the Meta View app).
+   - You **must** re-enable Developer Mode (Settings -> App Info, tap the App version number five times; if it does not turn on, see [Developer Mode Will Not Turn On](#5-developer-mode-will-not-turn-on)).
 3. **Revoke and Re-grant:**
    - In the Meta View app -> Settings -> Developer -> **Revoke Third-Party Access**.
    - Open Scan4D to trigger the OAuth permission flow again.
@@ -75,6 +75,19 @@ The glasses' firmware no longer accepts the version of the Meta Wearables SDK th
 2. Developers: bump `meta-wearables-dat-ios` in Xcode (or merge the open Dependabot PR), then ship a new build.
 
 A console line saying the glasses and SDK versions are *outside the recommended range* (`dwaOutOfStuRange`) is only a warning: streaming continues, and no banner is shown.
+
+### 5. Developer Mode Will Not Turn On
+**Symptoms:**
+- The Meta AI app shows no Developer Mode toggle, or the toggle does not stay on.
+
+**Root Cause:**
+The toggle is hidden until you tap the app version number. Since December 9, 2026, the Meta AI app also checks that the signed-in Meta account is designated by a verified developer or organization before it turns Developer Mode on.
+
+**Recovery Steps:**
+1. Update the Meta AI app to v300 or later.
+2. Go to **Settings -> App Info** and tap the **App version** number five times to show the toggle.
+3. Check that the app is signed in with the designated Meta account, that the verification is still active, that the account holder is 18 or older, and that the phone has a network connection.
+4. If the account was never designated, follow [Meta Wearables setup](BUILDING.md#meta-wearables-setup).
 
 ---
 
