@@ -78,6 +78,18 @@ while IFS= read -r -d '' f; do
         ;;
     esac
 
+    case "$f" in
+    *.xcconfig|*.pbxproj)
+        shits=$(pg_setting_secret_violations "$(git show ":$f" 2>/dev/null)")
+        if [ -n "$shits" ]; then
+            echo ""
+            echo "ERROR: credential value(s) staged in $f: $shits"
+            echo "   Put yours in Credentials.secrets.xcconfig, which git ignores (CONTRIBUTING.md -> Credentials)."
+            FAIL=1
+        fi
+        ;;
+    esac
+
     # 2b. Raw capture artifacts must never be committed.
     if pg_is_forbidden_path "$f"; then
         echo ""

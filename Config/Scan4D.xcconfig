@@ -1,0 +1,12 @@
+// Base settings of the app target.
+
+// The optional features in this build, from the SCAN4D_WITH environment variable: empty unless
+// the build command names some (docs/BUILDING.md, "Optional features"). Each name becomes a
+// compilation condition in capitals: "meta" is `#if META`. OptionalFeatures/Package.swift reads
+// the same variable, so do not set either of these here or in Xcode.
+SCAN4D_FEATURES = $(SCAN4D_WITH)
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(SCAN4D_FEATURES:upper)
+
+// Your own keys for vendor SDKs, if you have any. Git ignores the file; copy
+// Credentials.example.xcconfig to make it.
+#include? "../Credentials.secrets.xcconfig"

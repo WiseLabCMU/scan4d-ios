@@ -179,8 +179,10 @@ struct SettingsView: View {
             // restore removes the stored value.
             devToggle($captureAudioEnabled, "Capture Audio",
                       "Play a shutter click for a tapped 360° rig still, and a chime when entering stillness. Automatic stills make the system camera sound, which the silent switch mutes. The screen flashes for every saved still either way.")
+            #if META
             devSlider($metaWearablesFPS, "Meta Wearables Stream FPS", DevSliderScale(range: 1...15, step: 1, unit: " FPS"),
                       "Limits the incoming streaming frame rate to save battery and processing power.")
+            #endif
         }
     }
 

@@ -23,7 +23,7 @@ its user can no longer see it.
 Moved here from everyday Settings (fewest controls, CONTRIBUTING.md section 3):
 Image Overlap Maximum, Reject Blurred Frames, **Semantic Labeling** (off, scans get no
 room data and Rescan / Connect Adjacent refuse them as bad scans), the active and ghost
-wireframe colours, and the Meta Wearables stream rate. Developer Mode also shows the
+wireframe colours, and, in a build with the Meta glasses, their stream rate. Developer Mode also shows the
 360° camera bench on the Dashboard card (still resolution, Test Shutter, its timings
 and Download & Preview, which is what removes a test shot from the camera) and, in the
 3D preview, the full camera-marker cycle (motion frames); everyone else gets one

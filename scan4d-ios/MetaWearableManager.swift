@@ -1,3 +1,6 @@
+// The whole file is in the build only with the Meta glasses (`with:meta`, docs/BUILDING.md).
+// MetaWearableManager+Absent.swift stands in for it otherwise: keep the two in step.
+#if META
 import Foundation
 import Observation
 import Combine
@@ -29,6 +32,38 @@ private func pixelBufferToJPEG(_ pixelBuffer: CVPixelBuffer, compression: CGFloa
 @MainActor
 class MetaWearableManager {
     static let shared = MetaWearableManager()
+
+    /// Called once at launch, before `shared` is used.
+    static func configure() {
+        do {
+            try Wearables.configure()
+        } catch {
+            print("Failed to configure Meta Wearables SDK: \(error)")
+        }
+    }
+
+    /// A URL the Meta AI app opened Scan4D with.
+    static func handle(_ url: URL) {
+        Task {
+            do {
+                // Since SDK 1.0 the Meta AI app can start registration itself. The
+                // plain handleUrl(_:) throws on such a URL, so take the request and
+                // continue it: the user already chose Scan4D in Meta AI, so a
+                // second confirmation here would only add a tap.
+                _ = try await Wearables.shared.handleUrl(url) { request in
+                    Task {
+                        do {
+                            try await request.continueRegistration()
+                        } catch {
+                            print("[MetaWearable] Registration from Meta AI failed: \(error)")
+                        }
+                    }
+                }
+            } catch {
+                print("Error handling Wearables URL: \(error)")
+            }
+        }
+    }
 
     var isScanning = false
     var connectedDevices: [WearableDevice] = []
@@ -856,3 +891,4 @@ class MetaWearableManager {
         }
     }
 }
+#endif

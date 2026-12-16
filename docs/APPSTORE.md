@@ -1,6 +1,6 @@
 # Scan4D — App Store Connect Listing
 
-> Copy-paste ready content for promoting from TestFlight to the App Store.
+> Copy-paste ready content for promoting from TestFlight to the App Store. It describes the build `bundle exec fastlane appstore` makes, which has no [optional features](BUILDING.md#optional-features), so it does not mention the Meta glasses.
 
 ---
 
@@ -45,9 +45,6 @@ Scan4D is a reality capture app for LiDAR-equipped iPhone and iPad. It turns the
 • Privacy filtering: people removed from meshes and faces blurred in exported images; switched off, it turns itself back on after 24 hours
 • Tracking guard: the scan halts and offers to save if tracking is lost
 
-PROXY MODE (Meta Ray-Ban Smart Glasses)
-• Stream frames from Meta Ray-Ban glasses over Bluetooth, with a picture-in-picture preview, adjustable frame rate, and the privacy filter applied
-
 TIME-SERIES SCANNING
 • Group scans by location and rescan the same space over time
 • On-device Process step finishes each scan: room layout, registration, ghost proxy, and vertex coloring
@@ -74,11 +71,11 @@ SCAN4D SERVER SYNC
 • Share to Files or AirDrop for offline workflows
 
 DEVELOPER MODE
-• Simulator testing with synthetic IMU, camera, and depth, mock glasses, and performance diagnostics
+• Simulator testing with synthetic IMU, camera, and depth, and performance diagnostics
 
 Designed for researchers, 3D scanning professionals, and spatial computing developers who need raw, high-fidelity sensor data with full control over the reconstruction pipeline.
 
-Requires a LiDAR-equipped iPhone or iPad Pro. Meta Ray-Ban Smart Glasses supported for proxy frame capture.
+Requires a LiDAR-equipped iPhone or iPad Pro.
 ```
 
 ---
@@ -136,7 +133,7 @@ Requires a LiDAR-equipped iPhone or iPad Pro. Meta Ray-Ban Smart Glasses support
 ## Keywords (100 chars max, comma-separated)
 
 ```
-3D scanner,LiDAR,reality capture,photogrammetry,depth map,mesh,point cloud,ARKit,spatial,wearable
+3D scanner,LiDAR,reality capture,photogrammetry,depth map,mesh,point cloud,ARKit,spatial
 ```
 
 ---
@@ -199,11 +196,10 @@ https://github.com/WiseLabCMU/scan4d-ios/blob/main/docs/PRIVACY.md
 | 4 | **3D Mesh Preview** (colored mesh in SceneKit viewer) | "Interactive 3D preview with camera-sampled vertex coloring" |
 | 5 | **Scans List** (location grid with multi-select active) | "Organize scans by location with bulk Share, Sync, and Delete" |
 | 6 | **Link Adjacent Space** (ghost overlay + tracking banner) | "Re-scan over time or link adjacent areas with guided alignment" |
-| 7 | **Meta Ray-Ban PiP** (glasses stream + capture view) | "Stream frames from Meta Ray-Ban Smart Glasses via Bluetooth" |
-| 8 | **Share Format Menu** (Share on a scan card, its format list open) | "Share as Scan4D, OBJ, PLY, or USDZ" |
-| 9 | **Dashboard** (server status + glasses connection) | "Connect to your server and pair Meta Ray-Ban Smart Glasses" |
-| 10 | **Settings** (capture mode + glasses) | "Full control over capture quality, mode, and device pairing" |
-| 11 | **Server tab** (sync status + pending bundles) | "Sync your spaces to your own Scan4D server" |
+| 7 | **Share Format Menu** (Share on a scan card, its format list open) | "Share as Scan4D, OBJ, PLY, or USDZ" |
+| 8 | **Dashboard** (server status + 360° camera) | "Connect to your server and a Ricoh Theta 360° camera" |
+| 9 | **Settings** (capture mode) | "Full control over capture quality and mode" |
+| 10 | **Server tab** (sync status + pending bundles) | "Sync your spaces to your own Scan4D server" |
 
 ---
 

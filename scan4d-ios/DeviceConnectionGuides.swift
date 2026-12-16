@@ -75,6 +75,7 @@ private struct ConnectionGuideScaffold<Content: View>: View {
 
 // MARK: - Meta Ray-Ban
 
+#if META
 struct MetaConnectionGuideView: View {
     var body: some View {
         ConnectionGuideScaffold(title: "Connect Meta Ray-Ban") {
@@ -121,6 +122,7 @@ struct MetaConnectionGuideView: View {
         }
     }
 }
+#endif
 
 // MARK: - Ricoh Theta
 
@@ -177,9 +179,11 @@ struct ThetaConnectionGuideView: View {
     }
 }
 
+#if META
 #Preview("Meta") {
     NavigationStack { MetaConnectionGuideView() }
 }
+#endif
 
 #Preview("Theta") {
     NavigationStack { ThetaConnectionGuideView() }

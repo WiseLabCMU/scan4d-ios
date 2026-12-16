@@ -21,7 +21,15 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 [bundle exec] fastlane ios beta
 ```
 
-Build and upload to TestFlight
+Build and upload to TestFlight. with:meta adds the Meta glasses
+
+### ios appstore
+
+```sh
+[bundle exec] fastlane ios appstore
+```
+
+Build and upload a build that may go to the App Store. Stops if with: names a feature that may not
 
 ### ios build
 
@@ -29,7 +37,7 @@ Build and upload to TestFlight
 [bundle exec] fastlane ios build
 ```
 
-Build only (no upload) — for local validation
+Build only (no upload) — for local validation. Takes with: like beta
 
 ### ios screenshots
 

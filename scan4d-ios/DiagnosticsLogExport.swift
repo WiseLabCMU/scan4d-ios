@@ -35,6 +35,13 @@ enum DiagnosticsLogExport {
         #endif
     }
 
+    /// The optional features in this build (docs/BUILDING.md), for the same reason. Recorded in
+    /// Info.plist by scripts/optional_features.py; a plain build has no entry.
+    private static var optionalFeatures: String {
+        let names = Bundle.main.object(forInfoDictionaryKey: "Scan4DOptionalFeatures") as? [String]
+        return names?.joined(separator: ", ") ?? "none"
+    }
+
     /// Formatted log text for this launch, newest last. `since` defaults to process
     /// start. Runs off-main by contract: `getEntries` walks the whole store.
     nonisolated static func collect(since: Date? = nil) throws -> String {
@@ -59,6 +66,7 @@ enum DiagnosticsLogExport {
         device: \(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)
         performance diagnostics: \(PerfDiag.enabled ? "ON" : "OFF — most tuning lines are suppressed")
         build: \(buildConfiguration)
+        optional features: \(optionalFeatures)
 
         """
         return header + lines.joined(separator: "\n") + "\n"

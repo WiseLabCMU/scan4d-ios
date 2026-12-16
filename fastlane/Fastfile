@@ -1,9 +1,34 @@
 default_platform(:ios)
 
+FEATURES_SCRIPT = File.expand_path("../scripts/optional_features.py", __dir__)
+
 platform :ios do
 
-  desc "Build and upload to TestFlight"
-  lane :beta do
+  # Every lane that builds takes with:<names>, the optional features to put in the build, separated
+  # by commas. Without it the build has none, whatever SCAN4D_WITH is in the shell. The names are
+  # in OptionalFeatures/features.json; see docs/BUILDING.md, "Optional features".
+  def choose_features(options)
+    features = options[:with].to_s.split(/[\s,]+/).reject(&:empty?)
+    ENV["SCAN4D_WITH"] = features.join(" ")
+    UI.important("Optional features in this build: #{features.empty? ? "none" : features.join(", ")}")
+    features
+  end
+
+  desc "Build and upload to TestFlight. with:meta adds the Meta glasses"
+  lane :beta do |options|
+    upload(features: choose_features(options))
+  end
+
+  desc "Build and upload a build that may go to the App Store. Stops if with: names a feature that may not"
+  lane :appstore do |options|
+    features = choose_features(options)
+    sh("python3", FEATURES_SCRIPT, "app-store", *features)
+    upload(features: features)
+  end
+
+  private_lane :upload do |options|
+    features = options[:features]
+
     # Keeps the pre-rename name: an App Store app's bundle ID can never change (docs/RELEASE.md).
     app_id = "edu.cmu.wiselab.wisescan-ios"
 
@@ -47,23 +72,29 @@ platform :ios do
       }
     )
 
+    # Nothing is uploaded unless the build has exactly the features that were asked for.
+    sh("python3", FEATURES_SCRIPT, "check", lane_context[SharedValues::IPA_OUTPUT_PATH], *features)
+
     # Upload to TestFlight with custom beta feedback email
     upload_to_testflight(
       api_key: api_key,
       skip_waiting_for_build_processing: true,
       beta_app_feedback_email: "arenaxr@andrew.cmu.edu",
-      changelog: "See https://github.com/WiseLabCMU/scan4d-ios/blob/main/CHANGELOG.md for details."
+      changelog: "Optional features: #{features.empty? ? "none" : features.join(", ")}. " \
+                 "See https://github.com/WiseLabCMU/scan4d-ios/blob/main/CHANGELOG.md for details."
     )
   end
 
-  desc "Build only (no upload) — for local validation"
-  lane :build do
+  desc "Build only (no upload) — for local validation. Takes with: like beta"
+  lane :build do |options|
+    features = choose_features(options)
     build_app(
       scheme: "scan4d-ios",
       export_method: "app-store",
       xcargs: "-allowProvisioningUpdates",
       skip_archive: false
     )
+    sh("python3", FEATURES_SCRIPT, "check", lane_context[SharedValues::IPA_OUTPUT_PATH], *features)
   end
 
   desc "Generate App Store screenshots via Simulator UI tests"

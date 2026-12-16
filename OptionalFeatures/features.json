@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "title": "Meta glasses",
+    "frameworks": ["MWDATCore", "MWDATCamera"],
+    "infoPlist": "meta/Info.plist",
+    "appStore": false,
+    "appStoreNote": "Meta does not support App Store publishing for apps that contain its Wearables SDK yet. Check https://wearables.developer.meta.com/docs/develop/dat/build-integration-ios/ and change \"appStore\" here when that changes."
+  }
+}

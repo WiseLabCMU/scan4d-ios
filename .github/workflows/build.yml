@@ -9,8 +9,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Once as anyone gets it, with no vendor SDK, and once with each optional feature
+  # (OptionalFeatures/features.json). Add a row here with each new feature.
   build-ios:
-    name: Compile the app (generic iOS, unsigned)
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Compile the app (generic iOS, unsigned)
+            with: ""
+          - name: Compile with the Meta glasses
+            with: meta
     # Pinned to the macos-26 image (Xcode 26.6 default) rather than macos-latest, so a
     # runner-image promotion cannot change the toolchain under us. When the team's Macs
     # move to Xcode 27, bump this on purpose; hosted runners do not carry Xcode 27 yet.
@@ -30,17 +40,24 @@ jobs:
       # the lint jobs) compiles, which is how a file-scope function (#99) and a toolchain
       # type-check regression (#101) both reached review with no signal.
       - name: Build
+        env:
+          SCAN4D_WITH: ${{ matrix.with }}
         run: |
           set -o pipefail
           xcodebuild -project scan4d-ios.xcodeproj -scheme scan4d-ios \
-            -destination 'generic/platform=iOS' -configuration Debug \
+            -destination 'generic/platform=iOS' -configuration Debug -derivedDataPath .derivedData \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E 'error:|BUILD ' || true
           grep -q 'BUILD SUCCEEDED' build.log
+
+      - name: Check which optional features the app contains
+        run: |
+          python3 scripts/optional_features.py check \
+            .derivedData/Build/Products/Debug-iphoneos/scan4d-ios.app ${{ matrix.with }}
 
       - name: Upload the full build log
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: xcodebuild-log
+          name: xcodebuild-log${{ matrix.with && format('-{0}', matrix.with) }}
           path: build.log
           retention-days: 7
