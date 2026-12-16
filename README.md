@@ -10,7 +10,7 @@ Scan4D is the iPhone and iPad capture app for the WiSEScan platform. It records 
 
 | Capability | Full Mode (LiDAR) | Lite Mode (No LiDAR) | Proxy Mode |
 | :--- | :--- | :--- | :--- |
-| **Devices** | iPhone Pro, iPad Pro | iPhone 16, older iPhones/iPads | Meta Ray-Ban, Glasses |
+| **Devices** | iPhone Pro, iPad Pro | iPhone 16, older iPhones/iPads | Meta Ray-Ban, Glasses ([optional](docs/BUILDING.md#optional-features)) |
 | **RGB Frames** | Yes | Yes | Yes: Streamed via Bluetooth |
 | **Camera Poses** | Yes: ARKit tracking | Yes: ARKit tracking | No |
 | **Depth Maps** | Yes: LiDAR depth | No | No |
@@ -94,7 +94,7 @@ Scan4D syncs to the lab's stack ([REQ-038](REQUIREMENTS.md#req-038-control-plane
 5. Name the space and choose **Rescan** (the same space over time) or **Link Adjacent** (a neighboring space). Processing runs on its own; tap **Color** on the scan card to color the mesh.
 6. Later, continue a location from the Scans tab with **Rescan Space** or **Link Adjacent Space**, lining up with the ghost of the previous scan.
 
-Meta Ray-Ban glasses need extra developer setup: see [Meta Wearables setup](docs/BUILDING.md#meta-wearables-setup) in docs/BUILDING.md.
+A plain build contains no vendor SDK. Meta Ray-Ban glasses (Proxy Mode) are an [optional feature](docs/BUILDING.md#optional-features) that you add when building, and they need their own [setup](docs/BUILDING.md#meta-wearables-setup) and a Meta developer account. Everything else, the Ricoh Theta included, works in a plain build.
 
 ## License
 

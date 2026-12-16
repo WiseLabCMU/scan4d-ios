@@ -6,6 +6,8 @@ This document catalogs known issues, hardware quirks, and recovery steps for the
 
 ## Meta Ray-Ban Wearables
 
+The glasses are an [optional feature](BUILDING.md#optional-features): if the Dashboard has no **Wearable Devices** section, the build was made without them. Install one made with `meta`.
+
 The Meta Wearables Device Access Toolkit (DAT) SDK enforces strict lifecycle requirements and device state checks. Below are common failure modes and their resolutions.
 
 ### 1. "noEligibleDevice" or "Device update may be needed" Banner

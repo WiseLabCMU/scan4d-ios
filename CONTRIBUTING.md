@@ -65,13 +65,59 @@ The same keys can also leak via **Xcode build settings**: `INFOPLIST_KEY_UIFileS
 
 ### Credentials never enter the repo
 
-The Meta Wearables toolkit reads `MetaAppID`, `ClientToken` and `TeamID` from the app's Info.plist ([docs/BUILDING.md](docs/BUILDING.md#meta-wearables-setup)); the Insta360 SDK, if it is ever integrated, takes an App ID and secret in code. Real values stay on the developer's machine. The privacy guard refuses, locally and in CI:
+Keys for a vendor SDK go in `Credentials.secrets.xcconfig` at the root of the repo. Git ignores the file. To make yours, copy [Credentials.example.xcconfig](Credentials.example.xcconfig) and fill in the copy; each key becomes a build setting, and a tracked plist refers to it as `$(META_APP_ID)`. Keys reach the app only in a build that has the feature they belong to. Building without any keys always works.
 
+The privacy guard refuses, locally and in CI:
+
+- any `*.secrets.xcconfig` file;
+- a key with a value in a tracked `.xcconfig`, or in `project.pbxproj`, where Xcode's build settings editor would put it;
 - a `.plist` whose `MetaAppID` or `ClientToken` carries a value (an empty string or a `$(BUILD_SETTING)` placeholder is fine);
-- a Swift file with a literal `setAppid(_:secret:)` call that is not the vendor's placeholder;
-- any `*.secrets.xcconfig` file.
+- a Swift file with a literal `setAppid(_:secret:)` call that is not the vendor's placeholder.
 
-The workflow for keeping a local value out of a tracked file is not finalized. The intended shape: an untracked `Credentials.secrets.xcconfig` whose settings feed the Info.plist keys through build-setting substitution, so the tracked plist holds `$(META_APP_ID)` and never a value. Until that is wired, keep the tracked values empty, set yours locally, and never stage the file (`git add -p` and skip the hunk).
+The hooks are copies, so run `./scripts/install-hooks.sh` again after pulling a change to them. A key for a new SDK needs a name the guard recognizes: one that contains `APP_ID`, `TOKEN`, `SECRET` or `API_KEY`.
+
+### Optional features: build with or without an SDK or a whole feature
+
+A plain build of Scan4D contains no vendor SDK, so anyone can clone, build and ship it. Whatever only some builds should have is an **optional feature**, which a build gets by name:
+
+```bash
+bundle exec fastlane beta with:meta      # TestFlight, with the Meta glasses
+SCAN4D_WITH=meta xcodebuild ...          # the same for any xcodebuild command
+```
+
+Use this mechanism, and not a branch, a second target or a hand-edited project, when:
+
+- a feature needs a **vendor SDK**: a closed binary, an app key, an approval step, or terms each builder has to accept. Look for an open, documented protocol first (the Ricoh Theta needs no SDK). An SDK is for what the open route cannot do;
+- a **whole feature** should be left out of some builds, with or without an SDK: not ready for the App Store, or meant for one group of testers.
+
+A setting that a user or tester may change on the device is not an optional feature. Use Settings or Developer Mode for that.
+
+**How it works.** The `SCAN4D_WITH` environment variable is the only switch. It names features, separated by spaces. Everything else follows from it:
+
+| Part | What it does |
+| :--- | :--- |
+| [OptionalFeatures/Package.swift](OptionalFeatures/Package.swift) | Links the packages of the named features into the app. Stops the build on a name it does not know |
+| [Config/Scan4D.xcconfig](Config/Scan4D.xcconfig) | Turns each name into a compilation condition in capitals: `meta` is `#if META` |
+| [OptionalFeatures/features.json](OptionalFeatures/features.json) | Lists each feature's frameworks and Info.plist file, and whether it may go to the App Store |
+| [scripts/optional_features.py](scripts/optional_features.py) | Adds the feature's Info.plist keys and records its name in the app (a build phase), and checks that a finished app has exactly the features asked for (CI and Fastlane) |
+
+**To add one** (`meta` is the example to copy):
+
+1. Pick a short lowercase name that also works as a Swift condition.
+2. Add it to `features` in `Package.swift`. With an SDK, give its products and package there, with a version range that contains the pinned version, and add the package to the Xcode project with an exact version (File > Add Package Dependencies, without adding it to a target), so `Package.resolved` and Dependabot cover it. Without an SDK, `Feature()` is enough.
+3. Add it to `features.json`. Set `"appStore": false`, with a note that says why, until you have checked that it may go there.
+4. Put Info.plist keys that only it needs in `OptionalFeatures/<name>/Info.plist`, not in `Custom-Info.plist`. Keys of your own go in `Credentials.example.xcconfig`, empty.
+5. Put its code behind `#if NAME`: whole files where possible. Where shared code has to call it, add a stand-in that does nothing, as [MetaWearableManager+Absent.swift](scan4d-ios/MetaWearableManager+Absent.swift) does, so capture code needs no conditions.
+6. Add a row to the matrix in [build.yml](.github/workflows/build.yml), and the feature to [docs/BUILDING.md](docs/BUILDING.md#optional-features).
+
+**Rules**
+
+- It is off unless named. Never make a feature that uses a vendor SDK part of the default build.
+- Capture, saving, export and sync work without it.
+- What it saved stays readable without it: file formats, schemas, settings keys and the code that exports or syncs its files are not behind the condition.
+- Its buttons, settings and guide pages are behind the condition, so a build without it does not offer what it cannot do.
+- Use `#if NAME`, not `#if canImport(SDK)`. When only a `canImport` answer changes, Xcode does not recompile the file, and the app ends up with the SDK but not the feature.
+- Vendor binaries never enter the repo.
 
 ### 3. Code Style & Architecture
 

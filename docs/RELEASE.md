@@ -83,16 +83,21 @@ git describe --tags
 ### 4. Build & Upload to TestFlight via Fastlane
 
 ```bash
-bundle exec fastlane beta
+bundle exec fastlane beta              # plain build: no vendor SDK, so no Meta glasses
+bundle exec fastlane beta with:meta    # with the Meta glasses, for the lab's testers
+bundle exec fastlane appstore          # a build that may go to the App Store
 ```
 
-This single command:
+`with:` takes [optional features](BUILDING.md#optional-features), separated by commas. A build has only the ones you name, so **leaving out `with:meta` takes the glasses away from TestFlight testers who update**. `appstore` uploads the same way as `beta`, but stops if you name a feature that may not go to the App Store.
+
+Each command:
 1. Authenticates with App Store Connect (via API key)
 2. Auto-increments the build number (fetches latest from TestFlight + 1)
 3. **Fetches the Apple Distribution certificate + App Store provisioning profile via the API key** (`get_certificates` + `get_provisioning_profile`) and signs the export manually — so releasing needs **no interactive Xcode account login**. (The API key must have **App Manager** or **Admin** role to manage signing assets.)
 4. Archives the app (using `MARKETING_VERSION` from the merged release PR; the build number is the auto-incremented `CURRENT_PROJECT_VERSION`)
-5. Uploads the `.ipa` to TestFlight
-6. Sets the **beta feedback email** to `arenaxr@andrew.cmu.edu`
+5. Checks that the `.ipa` has exactly the optional features you named, and stops if not
+6. Uploads the `.ipa` to TestFlight, with the optional features in the test notes
+7. Sets the **beta feedback email** to `arenaxr@andrew.cmu.edu`
 
 ### 5. Distribute to Testers
 
@@ -103,7 +108,7 @@ After the build finishes processing on App Store Connect (~10-20 min):
 
 ### 6. App Store Submission & Privacy Docs
 
-> **Warning: do not submit a build that contains the Meta Wearables SDK to the App Store.** Meta does not support App Store publishing for apps built with its Device Access Toolkit yet, and says to expect a rejection: the SDK uses Apple's ExternalAccessory framework, which falls under Apple's MFi program and privacy manifest rules ([App Store warning in Meta's iOS guide](https://wearables.developer.meta.com/docs/develop/dat/build-integration-ios/), checked 2026-12-16). Every Scan4D build contains this SDK today. TestFlight uploads are not affected. Check Meta's page again before each submission.
+> **Warning: do not submit a build that contains the Meta Wearables SDK to the App Store.** Meta does not support App Store publishing for apps built with its Device Access Toolkit yet, and says to expect a rejection: the SDK uses Apple's ExternalAccessory framework, which falls under Apple's MFi program and privacy manifest rules ([App Store warning in Meta's iOS guide](https://wearables.developer.meta.com/docs/develop/dat/build-integration-ios/), checked 2026-12-16). Submit a build made with `bundle exec fastlane appstore`, which leaves the SDK out. App Store Connect lists every uploaded build together, so check that build's test notes say "Optional features: none" before you select it. TestFlight uploads are not affected. Check Meta's page again before each submission; when it changes, change `appStore` in `OptionalFeatures/features.json`.
 
 If this release is going to production (App Store), ensure the following are updated before submitting for review:
 1. **Automated Screenshots:** Run `bundle exec fastlane snapshot` to automatically capture updated UI screenshots for the App Store using your UI tests.
@@ -118,7 +123,8 @@ If this release is going to production (App Store), ensure the following are upd
 | Finalize | Merge feature/fix PRs to `main` | Code is ready |
 | Version | Merge the release-please PR | Tag + GitHub Release created |
 | Sync | `git pull origin main --tags` | Local repo has the new tag |
-| Ship | `bundle exec fastlane beta` | Archive → TestFlight upload |
+| Ship to testers | `bundle exec fastlane beta with:meta` | Archive with the Meta glasses → TestFlight upload |
+| Ship for the App Store | `bundle exec fastlane appstore` | Archive without vendor SDKs → upload, to submit in App Store Connect |
 | Distribute | App Store Connect UI | Enable build for testers |
 | App Store | App Store Connect UI | Update metadata, privacy labels, and submit |
 

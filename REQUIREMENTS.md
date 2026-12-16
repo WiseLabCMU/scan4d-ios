@@ -319,7 +319,8 @@ Every source file in [scan4d-ios/](scan4d-ios/), by area. A new file gets a row 
 
 | File | Role | Key Types / Functions |
 |:-----|:-----|:----------------------|
-| [MetaWearableManager.swift](scan4d-ios/MetaWearableManager.swift) | Meta Wearables DAT SDK lifecycle, streaming, proxy frames | `MetaWearableManager` |
+| [MetaWearableManager.swift](scan4d-ios/MetaWearableManager.swift) | Meta Wearables DAT SDK lifecycle, streaming, proxy frames. Only in builds with the optional feature `meta` ([docs/BUILDING.md](docs/BUILDING.md#optional-features)) | `MetaWearableManager` |
+| [MetaWearableManager+Absent.swift](scan4d-ios/MetaWearableManager+Absent.swift) | Stand-in for builds without the Meta glasses: never has a device | `MetaWearableManager` |
 | [PerfDiag.swift](scan4d-ios/PerfDiag.swift) | Perf diagnostics: main-thread watchdog, frame gaps, I/O backlog | `PerfDiag`, `MainThreadWatchdog` |
 | [LocalizationDiag.swift](scan4d-ios/LocalizationDiag.swift) | Log-only relocalization diagnostics (dev-gated) | `LocalizationDiag` |
 | [DiagnosticsLogExport.swift](scan4d-ios/DiagnosticsLogExport.swift) | On-device export of the app's own unified-log entries (REQ-013) | `DiagnosticsLogExport` |
@@ -533,7 +534,7 @@ sequenceDiagram
 | | |
 |:--|:--|
 | **Status** | Complete as a test harness: proxy frames are captured and exported; reconstruction from them is part of the same feasibility study as REQ-001b |
-| **Description** | Proxy Mode Data Collection connects to Meta Ray-Ban glasses using the Meta Wearables DAT SDK. Connections are managed in the background via the dashboard's connection card. Listens for hardware shutter button presses to start/stop recordings and streams RGB frames natively into the app, eliminating the need for a WebRTC receiver loop. Includes a 15 FPS manual rate limiter to prevent massive proxy image bloat, strict frame-isolation by saving Wearable frames to a separate `proxy_images/` directory in the export payload, and an immediate session teardown mechanism when unregistering to prevent stale UI state. |
+| **Description** | An [optional feature](docs/BUILDING.md#optional-features) (`meta`): a plain build has neither the SDK nor the glasses screens, and still opens, exports and syncs scans made with glasses. Proxy Mode Data Collection connects to Meta Ray-Ban glasses using the Meta Wearables DAT SDK. Connections are managed in the background via the dashboard's connection card. Listens for hardware shutter button presses to start/stop recordings and streams RGB frames natively into the app, eliminating the need for a WebRTC receiver loop. Includes a 15 FPS manual rate limiter to prevent massive proxy image bloat, strict frame-isolation by saving Wearable frames to a separate `proxy_images/` directory in the export payload, and an immediate session teardown mechanism when unregistering to prevent stale UI state. |
 | **Source** | `MetaWearableManager.swift` (SDK Lifecycle) · `FrameCaptureSession.swift` (Frame Ingestion) · `ScansListView.swift` (Zipping/Export Management) |
 
 ### REQ-025: VR Capture Mode
