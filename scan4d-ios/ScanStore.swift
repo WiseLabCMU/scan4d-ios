@@ -51,6 +51,9 @@ class CapturedScan {
     var focusRegionJSON: String = ""
     /// Focus scans: stills saved.
     var stillCount: Int = 0
+    /// The device class the scan was captured as (`DeviceClass` raw value: 1 LiDAR, 2 no LiDAR);
+    /// 0 for scans saved before classes were recorded. Set by `saveScan`.
+    var deviceClassRaw: Int = 0
 
     @Relationship(inverse: \ScanLocation.scans)
     var location: ScanLocation?
@@ -76,6 +79,14 @@ class CapturedScan {
         self.uploadProgress = 0.0
         self.isColored = isColored
     }
+
+    /// The device class the scan was captured as; nil for scans saved before classes were
+    /// recorded (they were captured as whatever this hardware is, `DeviceClass.hardware`).
+    @Transient var deviceClass: DeviceClass? { DeviceClass(rawValue: deviceClassRaw) }
+
+    /// Whether this scan was captured with LiDAR depth: its recorded class, or for an older scan
+    /// the hardware's (the rule those scans were always judged by).
+    @Transient var capturedWithLiDAR: Bool { (deviceClass ?? DeviceClass.hardware).hasLiDAR }
 
     @Transient var selectedFormat: ExportFormat {
         get { ExportFormat.persisted(selectedFormatStr) ?? .scan4d }
@@ -599,6 +610,10 @@ class ScanStore {
     /// returns nil (or the hook is nil) when the capture view is gone. Never call
     /// `freezeSweepCoverage` for a readout: it stops the sweep.
     @ObservationIgnored var sweepCoverageLiveStats: (() -> SweepCoverageLiveStats?)?
+    /// The class 2 plane labels noted during this capture (`PlaneLabels`), for the Stop tap's plane
+    /// snapshot. Populated by ARCoverageView; called on MAIN. nil (or the hook is nil) when the
+    /// capture view is gone.
+    @ObservationIgnored var planeLabelsAtStop: (() -> PlaneLabels?)?
     /// Re-runs the AR session's configuration if no frames have been delivered for several
     /// seconds — the record button's escape from a wedged capture graph (set by ARCoverageView;
     /// called from the record tap's "establishing tracking" bounce).
@@ -1173,6 +1188,10 @@ class ScanFileManager {
         // the canonical frame) from link-adjacent captures (different physical room — never).
         newScan.scanCaseRaw = scanCase.rawValue
         newScan.worldMapSuspect = worldMapSuspect
+        // The class this capture ran as (Settings can't change it while a capture is active), so
+        // later judgements about the scan — whether it should have depth, whether a missing room
+        // is a failure — follow the scan, not the device's current setting.
+        newScan.deviceClassRaw = DeviceClass.current.rawValue
         // Surface the verdict to the backend too: patch scan4d_metadata.json (written at capture
         // stop, before the map existed) while the raw dir is still at its pre-move path.
         if worldMapSuspect, let raw = rawDataPath {

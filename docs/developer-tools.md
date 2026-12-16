@@ -69,11 +69,36 @@ the `scan4d-diagnostics-*.txt` files this project's field loop runs on. Two hard
 both iOS-imposed: **current launch only** (`OSLogStore` on iOS reads the running
 process; for an earlier run, use a sysdiagnose), and **`.info` lines are memory-only**
 (anything that must survive to an export is logged `.notice`). The header stamps entry
-count, device + iOS version, whether Performance Diagnostics was ON, and — since
+count, device + iOS version, the **device class** captures run as (and the hardware's,
+when Capture As simulates class 2), whether Performance Diagnostics was ON, and — since
 47cbbc5 — the **build configuration**, so timings are never mis-attributed again.
 
 Field workflow: scan → Settings → Export Diagnostics Log → share sheet, no computer
 involved.
+
+### Capture As (device class)
+Settings → Developer Mode → Capture, first row. Runs captures as device class 1 (LiDAR) or
+class 2 (no LiDAR), numbered as in the HVAC Scanner planning deck and the Android
+prototype; a LiDAR device can drop to class 2, never the reverse, so on class 2 hardware
+the picker is fixed. As class 2 a capture gets no scene depth, live mesh or RoomPlan;
+ARKit plane detection runs while recording, and the scan saves the plane model
+(`PlaneModel`: labelled planes + feature points in `mesh.obj`, `face_classes.bin` and
+`roomplan.json` with `source: "arkit_planes"`). The capture screen shows a small "Depth
+estimate only" label. To compare collection quality, scan the room once per class; each
+scan records its class in `scan4d_metadata.json` (`device_class`, `hardware_class`,
+`device_class_simulated`). The picker is locked while a capture is active. While
+recording, each plane ARKit finds clears the coverage tint, as the mesh does on class 1,
+and is outlined in its label's color (unlabelled planes in the mesh color), so a wall
+still tinted has not been found. Caveat: the LiDAR sensor may still help ARKit's plane
+detection, so a simulated class 2 scan can look better than one from real class 2
+hardware. In the log, the `[MemDiag] EVENT RECORD-START` line carries each capture's
+`class=`; at save, `class 2 plane model:` gives the plane, point, vertex, face, surface,
+object and phantom counts, the stray feature points left out of `mesh.obj`
+(`far_points=`) and the planes that kept a label ARKit had dropped (`labels_kept=`), and
+one `class 2 plane:` line per plane gives its label, orientation, area and height over the
+floor, marked `label kept` when ARKit had dropped it. On a Rescan, the record-start log
+says how many plane labels came from the scan it extends. Design, the first device scan and
+follow-ups: [design/device-classes.md](design/device-classes.md).
 
 ### Simulation toggles
 `Simulate IMU & Poses` (synthetic circular trajectory past the overlap gates),

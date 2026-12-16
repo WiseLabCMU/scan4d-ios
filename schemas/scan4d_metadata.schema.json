@@ -80,6 +80,20 @@
       "description": "List of semantic class names detected during capture (e.g., wall, floor, table).",
       "items": { "type": "string" }
     },
+    "device_class": {
+      "type": "integer",
+      "enum": [1, 2],
+      "description": "Device class the capture ran as: 1 = LiDAR (depth, live mesh, RoomPlan), 2 = no LiDAR (photos, poses and ARKit's labelled planes)."
+    },
+    "hardware_class": {
+      "type": "integer",
+      "enum": [1, 2],
+      "description": "The capturing device's own class, same numbering as device_class."
+    },
+    "device_class_simulated": {
+      "type": "boolean",
+      "description": "True when a LiDAR device captured as class 2 (Developer Mode, Capture As)."
+    },
     "keyframe_count": {
       "type": "integer",
       "description": "Number of sharp stillness keyframes captured (hi-res stills when the device supports them, stream frames otherwise). With automatic stills every saved frame is a keyframe."
