@@ -3,7 +3,8 @@
 // The optional features in this build, from the SCAN4D_WITH environment variable: empty unless
 // the build command names some (docs/BUILDING.md, "Optional features"). Each name becomes a
 // compilation condition in capitals: "meta" is `#if META`. OptionalFeatures/Package.swift reads
-// the same variable, so do not set either of these here or in Xcode.
+// the same variable, so do not set either of these here or in Xcode. Xcode does not pass the
+// variable to build settings: open it with `python3 scripts/optional_features.py xcode <name>`.
 SCAN4D_FEATURES = $(SCAN4D_WITH)
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(SCAN4D_FEATURES:upper)
 
