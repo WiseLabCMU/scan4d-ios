@@ -981,7 +981,7 @@ nonisolated final class ARStillCaptureSession: @unchecked Sendable {
     private func requestSceneDepth() {
         DispatchQueue.main.async { [self] in
             guard recording.load(ordering: .acquiring), let session,
-                  ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth),
+                  DeviceClass.allowsSceneDepth,
                   let config = session.configuration as? ARWorldTrackingConfiguration else { return }
             if config.frameSemantics.contains(.sceneDepth) {
                 if !depthNotDeliveredLogged.exchange(true, ordering: .acquiringAndReleasing) {

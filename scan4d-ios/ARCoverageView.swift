@@ -91,8 +91,9 @@ struct ARCoverageView: UIViewRepresentable {
     /// the world, and that placement goes to the engine for the region gate.
     var focusBox: FocusBoxPlacement?
 
-    /// Whether this device has LiDAR for scene reconstruction and depth capture.
-    static let supportsLiDAR = ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
+    /// Whether captures run with LiDAR scene reconstruction and depth: class 1 (`DeviceClass`).
+    /// False on class 2 hardware and on a LiDAR device running as class 2 in Developer Mode.
+    static var supportsLiDAR: Bool { DeviceClass.current.hasLiDAR }
 
     /// Human-readable labels for each supported video format, for the dev settings picker.
     static var availableVideoFormats: [String] {
@@ -172,6 +173,10 @@ struct ARCoverageView: UIViewRepresentable {
         // recorder's queue). Main-thread, ~1 Hz while that readout is visible.
         scanStore?.sweepCoverageLiveStats = { [weak coordinator = context.coordinator] in
             coordinator?.sweepCoverage.liveStats()
+        }
+        // Class 2 plane labels noted while recording (PlaneLabels). Main-thread, at the Stop tap.
+        scanStore?.planeLabelsAtStop = { [weak coordinator = context.coordinator] in
+            coordinator?.planeLabels.snapshot
         }
         // Record-tap escape hatch: lets CaptureView revive a wedged capture graph (no frames
         // flowing) when the "establishing tracking" gate keeps bouncing the record button.
@@ -509,6 +514,15 @@ struct ARCoverageView: UIViewRepresentable {
 
         // Detect recording state change → switch AR session config
         if recordingChanged {
+            if isRecording, !DeviceClass.current.hasLiDAR {
+                // Class 2 labels stick (PlaneLabels). Reset before the delegate queue starts noting:
+                // a new scan starts with none, an extend with what the scan it extends saved.
+                let labels = PlaneLabels(scanBesideWorldMap: initialWorldMapURL)
+                context.coordinator.planeLabels.reset(to: labels)
+                if initialWorldMapURL != nil {
+                    PerfDiag.log("record-start: class 2 plane labels from the extended scan: \(labels.count)")
+                }
+            }
             context.coordinator.isRecording.store(isRecording, ordering: .relaxed)
             if isRecording {
                 // Upgrade to full scene reconstruction via makeConfiguration — ensures a
@@ -630,7 +644,8 @@ struct ARCoverageView: UIViewRepresentable {
                 // always deferred, so there's no separate knob to stamp).
                 let sl = UserDefaults.standard.bool(forKey: AppConstants.Key.semanticLabeling)
                 let meshClass = (config.sceneReconstruction == .meshWithClassification)
-                let mode = "mode(semanticLabeling=\(sl ? "on" : "off") meshClassifier=\(meshClass ? "on" : "off") liveConsume=deferred)"
+                let mode = "mode(semanticLabeling=\(sl ? "on" : "off") meshClassifier=\(meshClass ? "on" : "off") liveConsume=deferred "
+                    + "class=\(DeviceClass.current.rawValue)\(DeviceClass.isSimulated ? " simulated" : ""))"
                 PerfDiag.log("[MemDiag] EVENT RECORD-START \(context.coordinator.memMarker()) \(mode)")
                 context.coordinator.resetFrameGapBaseline("record start")
                 // Phase-0 diag: mark this run as recorded so stop emits a summary. A no-map run
@@ -1216,6 +1231,8 @@ struct ARCoverageView: UIViewRepresentable {
         /// Sweep-derived observed-space record: the null-case field for change detection (space
         /// that was looked at and found unchanged). Built from poses + depth only.
         let sweepCoverage = SweepCoverageRecorder()
+        /// Class 2: the last label ARKit gave each plane while recording (PlaneLabels).
+        let planeLabels = PlaneLabelMemory()
         /// Per-anchor vertex/face counts — avoids reading geometry from session.currentFrame
         /// which pins ARFrame memory alive and triggers "retaining N ARFrames" warnings.
         private var anchorVertexCounts: [UUID: Int] = [:]
@@ -1886,7 +1903,8 @@ struct ARCoverageView: UIViewRepresentable {
                     // Skip the coverage-overlay fills — the occlusion punch and the amber
                     // photo tint keep their own materials (recoloring them to the wireframe
                     // color would break the green-quad hole punch).
-                    guard modelEntity.name != "occlusionFill" && modelEntity.name != "photoTint" else { continue }
+                    guard modelEntity.name != "occlusionFill" && modelEntity.name != "photoTint"
+                            && modelEntity.name != "planeLabelEdge" else { continue }
                     modelEntity.removeFromParent()
                     let newModel = ModelEntity(mesh: mesh, materials: [material])
                     entry.model.addChild(newModel)
@@ -2098,23 +2116,116 @@ struct ARCoverageView: UIViewRepresentable {
                         }
                     }
 
-                    if let existing = self.activeMeshEntities[anchorId] {
-                        // Replace the model entity entirely to avoid RealityKit render
-                        // thread race conditions. In-place mesh mutation (model.model?.mesh = ...)
-                        // can crash because the render thread may read the old index buffer
-                        // against the new vertex buffer mid-swap.
-                        existing.model.removeFromParent()
-                        existing.anchor.addChild(containerEntity)
-                        self.activeMeshEntities[anchorId] = (anchor: existing.anchor, model: containerEntity)
-                    } else {
-                        // Create new entity at world origin (vertices are world-space)
-                        let anchorEntity = AnchorEntity(world: .zero)
-                        anchorEntity.addChild(containerEntity)
-                        arView.scene.addAnchor(anchorEntity)
-                        self.activeMeshEntities[anchorId] = (anchor: anchorEntity, model: containerEntity)
-                    }
+                    self.installAnchorEntity(containerEntity, for: anchorId, in: arView)
                 }
             }
+        }
+
+        /// Puts `container` in the scene as the live entity for `anchorId`, replacing the previous
+        /// one. Main thread.
+        private func installAnchorEntity(_ container: Entity, for anchorId: UUID, in arView: ARView) {
+            if let existing = activeMeshEntities[anchorId] {
+                // Replace the model entity entirely to avoid RealityKit render
+                // thread race conditions. In-place mesh mutation (model.model?.mesh = ...)
+                // can crash because the render thread may read the old index buffer
+                // against the new vertex buffer mid-swap.
+                existing.model.removeFromParent()
+                existing.anchor.addChild(container)
+                activeMeshEntities[anchorId] = (anchor: existing.anchor, model: container)
+            } else {
+                // Create new entity at world origin (vertices are world-space)
+                let anchorEntity = AnchorEntity(world: .zero)
+                anchorEntity.addChild(container)
+                arView.scene.addAnchor(anchorEntity)
+                activeMeshEntities[anchorId] = (anchor: anchorEntity, model: container)
+            }
+        }
+
+        /// Class 2 live view: ARKit's planes in place of the LiDAR mesh that class 2 does not have.
+        /// Each plane punches its hole in the coverage tint, as a scanned piece of mesh does on
+        /// class 1 (found = clear), and is drawn as a wireframe in its label's color (the palette
+        /// of the class 1 room outlines); a plane ARKit has not labelled uses the mesh color.
+        /// Shares the mesh wireframes' entity table, throttle and teardown, so every existing reset
+        /// path clears planes too. Delegate queue.
+        private func buildPlaneOverlay(_ plane: ARPlaneAnchor) {
+            guard captureMode == .ar else { return }
+            let anchorId = plane.identifier
+            if let lastTime = lastAnchorWireframeTime[anchorId],
+               Date().timeIntervalSince(lastTime) < wireframeThrottleInterval {
+                return
+            }
+            lastAnchorWireframeTime[anchorId] = Date()
+
+            let triangles = Self.worldTriangles(plane)
+            guard !triangles.faces.isEmpty else { return }
+            let label = planeLabels.label(for: anchorId, now: PlaneSample.label(plane.classification))
+            let colorStr = activeMeshColor
+
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let edges = MeshParser.buildWireframeDescriptors(vertices: triangles.vertices,
+                                                                 faces: triangles.faces, thickness: 0.001)
+                // Both windings: a floor is seen from above and a ceiling from below, and either
+                // must punch its hole.
+                var fillIndices: [UInt32] = []
+                fillIndices.reserveCapacity(triangles.faces.count * 6)
+                for face in triangles.faces {
+                    fillIndices += [face.0, face.1, face.2, face.0, face.2, face.1]
+                }
+                var fill = MeshDescriptor(name: "plane_fill")
+                fill.positions = MeshBuffers.Positions(triangles.vertices)
+                fill.primitives = .triangles(fillIndices)
+
+                DispatchQueue.main.async {
+                    guard let self, let arView = self.arView, self.isRecording.load(ordering: .relaxed) else { return }
+                    let labelled = label != .none
+                    let container = Self.planeEntity(edges: edges, fill: fill,
+                                                     color: labelled ? label.color : colorStr.toSIMD4Color,
+                                                     keepsColor: labelled)
+                    self.installAnchorEntity(container, for: anchorId, in: arView)
+                }
+            }
+        }
+
+        /// A plane anchor's triangles in world space, with indices checked against the vertex count.
+        private static func worldTriangles(_ plane: ARPlaneAnchor)
+            -> (vertices: [SIMD3<Float>], faces: [(UInt32, UInt32, UInt32)]) {
+            // Read once: ARKit bridges fresh arrays on every geometry access.
+            let geometry = plane.geometry
+            let anchorTransform = plane.transform
+            let vertices: [SIMD3<Float>] = geometry.vertices.map { local in
+                let world = anchorTransform * SIMD4<Float>(local, 1)
+                return SIMD3<Float>(world.x, world.y, world.z)
+            }
+            let indices = geometry.triangleIndices
+            var faces: [(UInt32, UInt32, UInt32)] = []
+            faces.reserveCapacity(indices.count / 3)
+            for first in stride(from: 0, to: indices.count - 2, by: 3) {
+                let corners = [Int(indices[first]), Int(indices[first + 1]), Int(indices[first + 2])]
+                guard corners.allSatisfy({ (0..<vertices.count).contains($0) }) else { continue }
+                faces.append((UInt32(corners[0]), UInt32(corners[1]), UInt32(corners[2])))
+            }
+            return (vertices, faces)
+        }
+
+        /// The live entity for one class 2 plane: wireframe edges in `color` and an occlusion fill.
+        /// `keepsColor` marks the edges so a change of the mesh color leaves a label's color alone.
+        private static func planeEntity(edges: [MeshDescriptor], fill: MeshDescriptor,
+                                        color: SIMD4<Float>, keepsColor: Bool) -> Entity {
+            let material = UnlitMaterial(rgb: color)
+            let container = Entity()
+            for desc in edges {
+                if let res = try? MeshResource.generate(from: [desc]) {
+                    let model = ModelEntity(mesh: res, materials: [material])
+                    if keepsColor { model.name = "planeLabelEdge" }
+                    container.addChild(model)
+                }
+            }
+            if let fillRes = try? MeshResource.generate(from: [fill]) {
+                let occlusion = ModelEntity(mesh: fillRes, materials: [OcclusionMaterial()])
+                occlusion.name = "occlusionFill"
+                container.addChild(occlusion)
+            }
+            return container
         }
 
         /// Phase-0 diag (delegate queue): reset per-run settle state at the start of a new run
@@ -2313,6 +2424,11 @@ struct ARCoverageView: UIViewRepresentable {
         func startRoomPlanSession(arSession: ARSession) {
             let semanticEnabled = UserDefaults.standard.bool(forKey: AppConstants.Key.semanticLabeling)
             guard semanticEnabled else { return }
+            // Class 2 has no RoomPlan; its labels come from ARKit's planes at save (PlaneModel).
+            guard DeviceClass.allowsRoomPlan else {
+                PerfDiag.log("RoomPlan not started: capturing as class \(DeviceClass.current.rawValue) (planes only)")
+                return
+            }
             // Guard against leaking a still-live session (e.g. an analysis session that wasn't torn
             // down first): stop it before replacing the reference. Normally stopAnalysis runs first.
             if roomCaptureSession != nil {
@@ -2356,7 +2472,7 @@ struct ARCoverageView: UIViewRepresentable {
                 config.frameSemantics.insert(.personSegmentationWithDepth)
                 changed = true
             }
-            if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth),
+            if DeviceClass.allowsSceneDepth,
                !config.frameSemantics.contains(.sceneDepth) {
                 config.frameSemantics.insert(.sceneDepth)
                 changed = true
@@ -2462,6 +2578,8 @@ struct ARCoverageView: UIViewRepresentable {
         /// the Privacy Filter is off. This enables door/screen/person detection unconditionally.
         func startAnalysisRoomPlanSession(arSession: ARSession) {
             guard roomCaptureSession == nil else { return } // don't double-start
+            // Class 2 (real or simulated) runs the sweep without RoomPlan, as class 2 hardware must.
+            guard DeviceClass.allowsRoomPlan else { return }
             // [MemDiag] Analysis runs a RoomCaptureSession BEFORE recording, so it pre-loads RoomPlan's
             // (and personSeg's) CoreML models. This marker makes the log self-honest: if it appears
             // before RECORD-START, a later RP-READY≈0 means "already loaded here", not "RoomPlan free".
@@ -3390,6 +3508,9 @@ struct ARCoverageView: UIViewRepresentable {
                     anchorFaceCounts[mesh.identifier] = mesh.geometry.faces.count
                     buildWireframeForAnchor(mesh)
                     locDiagSampleAnchorForICP(mesh) // 0.2 ICP feed (AR + VR; no-op unless perfDiag)
+                } else if let plane = anchor as? ARPlaneAnchor, !DeviceClass.current.hasLiDAR {
+                    planeLabels.note(plane.identifier, PlaneSample.label(plane.classification))
+                    buildPlaneOverlay(plane) // class 2: planes are the live geometry
                 }
             }
             updateStats(in: session)
@@ -3430,6 +3551,9 @@ struct ARCoverageView: UIViewRepresentable {
                     anchorFaceCounts[mesh.identifier] = mesh.geometry.faces.count
                     buildWireframeForAnchor(mesh)
                     locDiagSampleAnchorForICP(mesh) // 0.2 ICP feed (AR + VR; no-op unless perfDiag)
+                } else if let plane = anchor as? ARPlaneAnchor, !DeviceClass.current.hasLiDAR {
+                    planeLabels.note(plane.identifier, PlaneSample.label(plane.classification))
+                    buildPlaneOverlay(plane) // class 2: planes are the live geometry
                 }
             }
             updateStats(in: session)
@@ -3441,8 +3565,10 @@ struct ARCoverageView: UIViewRepresentable {
 
             guard isRecording.load(ordering: .relaxed) else { return }
             for anchor in anchors {
-                if let mesh = anchor as? ARMeshAnchor {
-                    let id = mesh.identifier
+                // Mesh anchors (class 1) and plane anchors (class 2's live planes, which ARKit
+                // removes when it merges two) share the entity table.
+                if anchor is ARMeshAnchor || anchor is ARPlaneAnchor {
+                    let id = anchor.identifier
                     anchorUpdateCounts.removeValue(forKey: id)
                     anchorVertexCounts.removeValue(forKey: id)
                     anchorFaceCounts.removeValue(forKey: id)
@@ -6142,6 +6268,8 @@ struct ARCoverageView: UIViewRepresentable {
             wanted.insert(.sceneDepth)
         }
         var changed = false
+        // Class 2 (real or simulated) never asks for LiDAR depth.
+        if !DeviceClass.allowsSceneDepth { wanted.remove(.sceneDepth) }
         for semantic in [ARConfiguration.FrameSemantics.sceneDepth, .personSegmentationWithDepth]
         where wanted.contains(semantic) && !config.frameSemantics.contains(semantic)
             && ARWorldTrackingConfiguration.supportsFrameSemantics(semantic) {
@@ -6187,6 +6315,12 @@ struct ARCoverageView: UIViewRepresentable {
             } else {
                 config.sceneReconstruction = []
             }
+        }
+        if enableMeshReconstruction && !supportsLiDAR {
+            // Class 2 recording: no mesh, so ARKit's labelled planes are the scan's geometry and
+            // its semantic labels (PlaneModel, written at save in place of the mesh and RoomPlan's
+            // room). Plane detection runs on every ARKit device, LiDAR or not.
+            config.planeDetection = [.horizontal, .vertical]
         }
         if enablePlaneDetection {
             // Ghost auto-align (alignment phase only): classified wall/floor ARPlaneAnchors are the
@@ -6269,7 +6403,7 @@ struct ARCoverageView: UIViewRepresentable {
             if ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth) {
                 config.frameSemantics.insert(.personSegmentationWithDepth)
             }
-            if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) {
+            if DeviceClass.allowsSceneDepth {
                 config.frameSemantics.insert(.sceneDepth)
             }
         }

@@ -1354,13 +1354,19 @@ struct MeshPreviewView: UIViewRepresentable {
                                           heightTransform: simd_float4x4? = nil) -> (SCNGeometry, Int)? {
         guard let parsed = MeshParser.parseOBJ(from: data) else { return nil }
         return buildGeometry(parsed: parsed, vertexColors: vertexColors,
-                             heightRange: heightRange, heightTransform: heightTransform)
+                             heightRange: heightRange, heightTransform: heightTransform,
+                             looseVertexPoints: PlaneModel.isPlaneModelOBJ(data))
     }
 
     /// Parsed overload — for callers that already hold the geometry.
+    ///
+    /// `looseVertexPoints`: also draw the vertices no face uses, as points. Only for a class 2
+    /// plane model (`PlaneModel.isPlaneModelOBJ`), whose loose vertices are ARKit's feature points;
+    /// in a class 1 mesh they are the vertices the privacy filter cut people's faces from.
     nonisolated static func buildGeometry(parsed: MeshParser.OBJData, vertexColors: Data?,
                                           heightRange: (min: Float, max: Float)? = nil,
-                                          heightTransform: simd_float4x4? = nil) -> (SCNGeometry, Int)? {
+                                          heightTransform: simd_float4x4? = nil,
+                                          looseVertexPoints: Bool = false) -> (SCNGeometry, Int)? {
 
         let vertices: [SCNVector3] = parsed.vertices.map { SCNVector3($0.x, $0.y, $0.z) }
         var indices: [UInt32] = []
@@ -1504,7 +1510,29 @@ struct MeshPreviewView: UIViewRepresentable {
             bytesPerIndex: MemoryLayout<UInt32>.size
         )
 
-        let geometry = SCNGeometry(sources: [vertexSource, normalSource, colorSource], elements: [element])
+        // Class 2 feature points: the original vertices no face references (subdivision only adds
+        // midpoints of faces, so these indices are unchanged in the final buffers).
+        var pointElement: SCNGeometryElement?
+        if looseVertexPoints {
+            var used = [Bool](repeating: false, count: vertices.count)
+            for index in indices where Int(index) < used.count { used[Int(index)] = true }
+            let loose = used.indices.filter { !used[$0] }.map { UInt32($0) }
+            if !loose.isEmpty {
+                let element = SCNGeometryElement(
+                    data: Data(bytes: loose, count: loose.count * MemoryLayout<UInt32>.size),
+                    primitiveType: .point,
+                    primitiveCount: loose.count,
+                    bytesPerIndex: MemoryLayout<UInt32>.size
+                )
+                element.pointSize = 3
+                element.minimumPointScreenSpaceRadius = 1.5
+                element.maximumPointScreenSpaceRadius = 4
+                pointElement = element
+            }
+        }
+
+        let geometry = SCNGeometry(sources: [vertexSource, normalSource, colorSource],
+                                   elements: [element] + (pointElement.map { [$0] } ?? []))
 
         let material = SCNMaterial()
         if hasCameraColors {
@@ -1518,6 +1546,13 @@ struct MeshPreviewView: UIViewRepresentable {
         material.diffuse.contents = UIColor.white // vertex colors will modulate
         material.isDoubleSided = false // Single-sided so you can see into rooms
         geometry.materials = [material]
+        if pointElement != nil {
+            // Points have no surface to light: always their own color.
+            let pointMaterial = SCNMaterial()
+            pointMaterial.lightingModel = .constant
+            pointMaterial.diffuse.contents = UIColor.white
+            geometry.materials = [material, pointMaterial]
+        }
 
         return (geometry, vertices.count)
     }
